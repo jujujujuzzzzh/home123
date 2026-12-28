@@ -269,7 +269,8 @@ function fridgeSwing(f){
  }
 }
 function crossesKitchen([x,y,X,Y]){
- return x<3940&&Y>3649&&y<4500&&X>3049&&Math.hypot(Math.max(3900-X,0),Math.max(4500-Y,0))<851
+ const {hinge,axis,leaf,thick}=kd,r=Math.hypot(leaf,thick)
+ return x<hinge&&y<axis+thick&&Math.hypot(Math.max(hinge-X,0),Math.max(axis-Y,0))<r
 }
 function kitchenChecks(){
  let list=[]
@@ -300,7 +301,7 @@ function kitchenChecks(){
   if(kitchenOpen&&trayChoice&&crossesKitchen([x-tower.travel,tower.north+34,x,tower.south-34]))list.push('拉出托盘前需关厨房门')
  }
  const face=original?4100:4100+D-config().east
- if(face<3940)list.push('东侧台面挡住厨房门，重叠 '+(3940-face)+' mm')
+ if(!stepped()&&face<kd.hinge)list.push('东侧台面挡住厨房门，重叠 '+(kd.hinge-face)+' mm')
  for(let f of F){
   const r=bounds(f)
   if(crossesKitchen([r.x,r.y,r.right,r.end]))list.push(f[0]+' 挡住厨房门')
@@ -317,21 +318,25 @@ function kitchenChecks(){
  return list
 }
 
-// Both four-room plan drawings show an east hinge and an inward swing.
-// The DWG has no kitchen swing arc. Leaf dimensions are for the mock-up.
-function kitchenDoor(k){
- const h=wallMode?portalHeight():725
- box(3025,4400,25,200,wallMode?2800:780,0x544c42,0,-1,'jamb')
- box(3940,4400,k-3940,200,wallMode?2800:780,0x756e65,0,-1,'jamb')
- if(wallMode&&!flat)box(3050,4400,890,200,ceilingHeight-h,0xe7e1d5,h,-1,'head')
- if(!kitchenOpen)box(3900,4460,40,40,h,0x3e4745,0,-1,'kLeaf')
- function leaf(a,len,z,H,c){
-  if(kitchenOpen)box(3900,4500-a-len,40,len,H,c,z,-1,'kLeaf')
-  else box(3900-a-len,4460,len,40,H,c,z,-1,'kLeaf')
+// Four-room drawing, door reveals at about 3100 and 4000. All coordinates in mm.
+// 24 mm jambs allow 1 mm each side of the nominal 850 mm leaf.
+const kd={left:3100,right:4000,jamb:24,hinge:3975,axis:4500,leaf:850,thick:40}
+function kitchenDoor(){
+ const {left,right,jamb,hinge,axis,leaf,thick}=kd,h=wallMode?portalHeight():725
+ for(const x of [left,right-jamb])box(x,doorY,jamb,200,wallMode?2800:780,0x544c42,0,-1,'jamb')
+ if(wallMode&&!flat)box(left+jamb,doorY,right-left-jamb*2,200,ceilingHeight-h,0xe7e1d5,h,-1,'head')
+ function part(a,len,z,H,c){
+  if(kitchenOpen)box(hinge-thick,axis-a-len,thick,len,H,c,z,-1,'kLeaf')
+  else box(hinge-a-len,axis,len,thick,H,c,z,-1,'kLeaf')
  }
- leaf(0,45,0,h,0x3e4745);leaf(805,45,0,h,0x3e4745)
- leaf(45,760,0,50,0x484f4a);leaf(45,760,50,h-100,0x96b6b6);leaf(45,760,h-50,50,0x484f4a)
- if(kitchenOpen)box(3890,3710,10,25,h*.2,0xb98e57,h*.4,-1,'kLeaf');else box(3110,4500,25,10,h*.2,0xb98e57,h*.4,-1,'kLeaf')
+ part(0,45,0,h,0x3e4745);part(leaf-45,45,0,h,0x3e4745)
+ part(45,leaf-90,0,50,0x484f4a);part(45,leaf-90,50,h-100,0x96b6b6);part(45,leaf-90,h-50,50,0x484f4a)
+ if(kitchenOpen)box(hinge-thick-10,axis-leaf+60,10,25,h*.2,0xb98e57,h*.4,-1,'kLeaf')
+ else box(hinge-leaf+60,axis+thick,25,10,h*.2,0xb98e57,h*.4,-1,'kLeaf')
+}
+function kitchenArc(){
+ const {hinge:x,axis:y,leaf:r}=kd
+ return 'M'+(x-r)+' '+y+' A'+r+' '+r+' 0 0 1 '+x+' '+(y-r)
 }
 const defaults={east:400,depth:500,sill:450,sw:700,sl:420,right:170}
 function config(){return original?defaults:state.detail}
@@ -579,11 +584,12 @@ const kitchenReturnY=1400
 // Developer's four-room plan: approx. 100 mm partition, 200 mm at the door pier.
 function shared(){return 100}
 let kitchenScheme='full'
-const returnY=3600,doorY=4400,oldKitchenX=4100,oldPierEnd=4300
+const returnY=3600,doorY=4400,oldKitchenX=4100,returnFaceY=4500,sliderWest=4575,sliderEast=6400
 const stepped=()=>!original&&kitchenScheme==='part'
 const counterLimit=()=>stepped()?returnY:doorY
 const kitchenDoorX=()=>oldKitchenX+(stepped()||original?0:state.d)
-const bedroomDoorX=()=>original||stepped()?oldPierEnd:oldKitchenX+state.d+shared()
+// The openings stay in place. Only the step between the two doors changes length.
+const pierCorner=()=>kitchenDoorX()+shared()
 const alcoveY=()=>returnY+shared()
 function selectKitchen(key){
  kitchenScheme=key
@@ -623,7 +629,7 @@ function buildWindows(){
  }
  // Headers are overhead, excluded from floor collision tests.
  if(wallMode&&!flat){
-  for(const [x,y,w,d] of [[2525,4900,200,1100],[6700,4400,850,200],[2800,8600,200,850],[bedroomDoorX(),4400,6000-bedroomDoorX(),200],[6800,8300,200,850],[8100,8300,100,750],[6950,5600,850,100]]){
+  for(const [x,y,w,d] of [[2525,4900,200,1100],[6700,4400,850,200],[2800,8600,200,850],[sliderWest,4462,sliderEast-sliderWest,138],[6800,8300,200,850],[8100,8300,100,750],[6950,5600,850,100]]){
    const z=x===2525?2100:portalHeight()
    box(x,y,w,d,ceilingHeight-z,0xe7e1d5,z,-1,'head')
   }
@@ -675,7 +681,7 @@ function sectionRect(i=wallRoomId,side=wallSide){
  const a=4100+(original?0:state.d)+shared()
  return [
  null,[[2450,-200,4100,720],[original?3670:3610,0,4100+D+shared(),4400],[2450,3730,4100+D,4600],[2250,0,3160,4400]],
- [[a,1200,6400,1750],[5800,1400,6600,4400],[stepped()?oldKitchenX:Math.min(a,bedroomDoorX()),3970,6400,4600],[stepped()?oldKitchenX:a-shared(),1400,a+300,4400]],
+ [[a,1200,6400,1750],[5800,1400,6600,4400],[stepped()?oldKitchenX:Math.min(a,sliderWest),3970,6400,4600],[stepped()?oldKitchenX:a-shared(),1400,a+300,4400]],
  [[6600,1200,9200,1750],[8680,1400,9400,4400],[6600,3710,9200,4600],[6400,1400,7100,4400]],
  [[2725,4400,7800,5100],[6150,4600,7900,8300],[3000,11900,6800,12600],[2525,4600,3210,8600]],
  [[2725,4400,7800,5100],[5750,8100,7000,12500],[3000,11890,6800,12600],[2800,8300,3560,12500]],
@@ -815,7 +821,7 @@ function roomCrop(b){
   if(i===5&&b.media)return b
   if(b.run){
    if(i!==4)return null
-   if(showcase==='门厅')return b.x<3025?b:null
+   if(showcase==='门厅')return b.x<kd.left?b:null
    if(showcase==='餐厨过道')return b.y<=4600&&b.x<6700?b:null
    if(b.y>=8300||b.run==='南次卧门旁')return null
   }
@@ -826,7 +832,7 @@ function roomCrop(b){
    if(!keep?.includes(b.edge)||showcase==='门厅')return null
   }
   if(i===4&&showcase==='餐厨过道'&&b.y>=4900)return null
-  if(i===4&&showcase==='门厅'&&(b.x>=3025||b.y<4600))return null
+  if(i===4&&showcase==='门厅'&&(b.x>=kd.left||b.y<4600))return null
   
   return b
  }
@@ -839,7 +845,7 @@ function roomCrop(b){
   if(b.type==='door')return null
   y=4400
   if(b.type==='kLeaf'&&kitchenOpen&&showcase==='门厅')return null
-  if(showcase==='门厅'){x=2475;Y=8300;X=3025}
+  if(showcase==='门厅'){x=2475;Y=8300;X=kd.left}
   else if(showcase==='餐厨过道'){x=2525;Y=4630}
   else X=7900
  }else if(i===8){
@@ -946,13 +952,13 @@ function publicPanels(){
  // The shoe cabinet has a 75 mm return beyond the corridor wall.
  run('南次卧门旁','y',3000,1,8300,8600-portalLip,1)
  // Entrance and north wall. Keep existing clear openings.
- const a=bedroomDoorX()
+ const a=sliderWest
  run('玄关北侧','y',2725,1,4614,4900,1)
  run('玄关门上','y',2725,1,4900,6000,2,2100)
  run('玄关南侧','y',2725,1,6000,6150,1)
- run('厨房门西','x',4600,1,2725,3034,1)
- run('厨房门东','x',4600,1,3956,a-16,1)
- run('北次卧门西','x',4600,1,6016,6684,1)
+ run('厨房门西','x',4600,1,2725,kd.left+kd.jamb-16,1)
+ run('厨房门东','x',4600,1,kd.right-kd.jamb+16,a-16,1)
+ run('北次卧门西','x',4600,1,sliderEast+16,6684,1)
  run('北次卧门东','x',4600,1,7566,7800,1)
 }
 // All interior portals use the same height preset. Cladding sits outside the CAD openings.
@@ -961,8 +967,8 @@ function doorFinishes(){
  const H=wallMode?ceilingHeight:780,Z=portalHeight()
  const entries=[
   [7,6800,8300,200,850,-1],[6,2800,8600,200,850,1],
-  [3,6700,4400,850,200,1],[1,3050,4400,890,200,1],
-  [2,bedroomDoorX(),4400,6000-bedroomDoorX(),200,1],
+  [3,6700,4400,850,200,1],[1,kd.left+kd.jamb,doorY,kd.right-kd.left-2*kd.jamb,200,1],
+  [2,sliderWest,4462,sliderEast-sliderWest,138,1],
   [8,6950,5600,850,100,-1],[9,8100,8300,100,750,-1]]
  for(const [id,x,y,w,l,sign] of entries){
   const cross=w>l,start=cross?x:y,end=start+(cross?w:l),width=end-start
@@ -984,7 +990,8 @@ function doorFinishes(){
   if(id===6)part(3016,end,48,0,0,Z,'y',-1)
   front(start,id===8?width-14:width,Z,H-Z,depth)
   for(const [u,direction] of [[start,1],[end,-1]]){
-   if(cross)part(u,y,0,l,0,Z,'x',direction)
+   if(id===2&&u===start)part(u,returnFaceY,0,y+l-returnFaceY,0,Z,'x',direction)
+   else if(cross)part(u,y,0,l,0,Z,'x',direction)
    else part(x,u,w,0,0,Z,'y',direction)
   }
   part(x,y,w,l,Z,0,'z',-1)
@@ -1066,10 +1073,10 @@ function finishes(){
   add(2580,4900,65,1100,0,height,graphite)
   add(2645,4940,18,1020,0,height,oak)
   add(2663,5780,40,64,height*.4,height*.2,graphite)
-  const opening=6000-bedroomDoorX(),leaf=opening/3
+  const opening=sliderEast-sliderWest,leaf=opening/3
   label(4,'小次卧 · 纹理玻璃移门',opening,138,portalHeight(),'三联示意 · '+(sliderShut()?'合拢':'叠放后约余 '+Math.round(2*leaf)+' mm'))
   for(let j=0;j<3;j++){
-   const x=6000-leaf*(sliderShut()?3-j:1),y=4415+46*j
+   const x=sliderEast-leaf*(sliderShut()?3-j:1),y=4467+46*j
    add(x,y,leaf,36,0,height,0x534137)
   }
   return
@@ -1106,12 +1113,12 @@ function finishes(){
  add(2663,5780,40,64,835,430,graphite)
  for(let z of [770,850])add(2663,4940,3,1020,z,6,0xb2997b)
  // Sliding screen remains in the existing opening
- const a=4100+D+shared(),startDoor=bedroomDoorX(),span=6000-startDoor,slice=span/3
+ const a=4100+D+shared(),startDoor=sliderWest,span=sliderEast-startDoor,slice=span/3
  label(4,'小次卧 · 纹理玻璃移门',span,138,portalHeight(),'三联示意 · '+(sliderShut()?'合拢':'叠放后约余 '+Math.round(2*slice)+' mm'))
  const rail=portalHeight()-18
- add(startDoor,4410,span,138,rail,18,graphite)
+ add(startDoor,4462,span,138,rail,18,graphite)
  for(let j=0;j<3;j++){
-  const u=sliderShut()?startDoor+j*slice:6000-slice,y=4415+46*j
+  const u=sliderShut()?startDoor+j*slice:sliderEast-slice,y=4467+46*j
   for(let X of [u,u+slice-24])add(X,y,24,36,0,rail,0x44382e)
   add(u+24,y,slice-48,36,0,42,0x44382e)
   add(u+24,y,slice-48,36,rail-40,40,0x44382e)
@@ -1195,9 +1202,11 @@ function architecturalSurfaces(){
   face(2,'x',oldKitchenX+shared(),alcoveY(),doorY,1,0xeeeae5,0,2800,'plaster')
   face(2,'y',alcoveY(),oldKitchenX+shared(),A,1,0xeeeae5,0,2800,'plaster')
  }
- if(original||stepped())face(2,'y',doorY,oldKitchenX+shared(),oldPierEnd,-1,0xeeeae5,0,2800,'plaster')
+ face(2,'x',sliderEast,doorY,4462,-1,0xeeeae5,0,2800,'plaster')
+ face(2,'x',pierCorner(),doorY,returnFaceY,1,0xeeeae5,0,2800,'plaster')
+ face(2,'y',returnFaceY,pierCorner(),sliderWest,-1,0xeeeae5,0,2800,'plaster')
  for(const [id,axis,p,u,v,dir] of [
-   [2,'x',A,1400,stepped()?alcoveY():doorY,1],[2,'x',6400,1400,4400,-1],[2,'y',4400,6000,6400,-1],
+   [2,'x',A,1400,stepped()?alcoveY():doorY,1],[2,'x',6400,1400,4400,-1],
    [3,'x',6600,1400,4400,1],[3,'x',9200,1400,4400,-1],[3,'y',4400,6600,6691,-1],[3,'y',4400,7559,9200,-1],
    [6,'y',8500,0,2800,1],[6,'x',0,8500,12400,1],[6,'x',2800,8500,8591,-1],[6,'x',2800,9459,12400,-1],
    [7,'x',7000,9159,12400,1],[7,'x',7000,8200,8291,1],[7,'y',8200,7000,8100,1],
@@ -1236,7 +1245,7 @@ function architecturalSurfaces(){
   face(1,'y',returnY,oldKitchenX,east,-1,k)
   face(1,'x',oldKitchenX,returnY,doorY,-1,k)
  }
- for(const [p,a,b] of [[4400,2950,3041],[4400,3949,kitchenDoorX()],[3900,2450,2950]])face(1,'y',p,a,b,-1,k)
+ for(const [p,a,b] of [[doorY,2950,kd.left+kd.jamb-9],[doorY,kd.right-kd.jamb+9,kitchenDoorX()],[3900,2450,2950]])face(1,'y',p,a,b,-1,k)
  face(1,'x',2950,3900,4400,1,k)
  face(1,'x',2820,0,300,1,k)
  face(1,'y',300,2450,2820,1,k)
@@ -1538,7 +1547,7 @@ function roomFloor(){
  else if(id===1){slab(2450,0,1650,1400);kitchenSlabs(slab,doorY)}
  else if(wet){slab(7900,4600,1300,1100);slab(6900,5700,2300,1400)}
  else if(id===2){const a=4100+D+shared();slab(a,y,X-a,Y-y);nicheFloor()}
- else if(id===4){slab(2725,4600,X-2725,Y-4600);if(showcase==='餐厅内景'){slab(6800,4600,1000,1000);slab(6800,7300,750,800)}if(showcase!=='门厅'){slab(2450,0,1650,1400);kitchenSlabs(slab,4600);if(showcase==='餐厅内景'){const x=4100+D+shared();slab(x,1400,6400-x,3000,true);nicheFloor();slab(bedroomDoorX(),4400,6400-bedroomDoorX(),200)}}}
+ else if(id===4){slab(2725,4600,X-2725,Y-4600);if(showcase==='餐厅内景'){slab(6800,4600,1000,1000);slab(6800,7300,750,800)}if(showcase!=='门厅'){slab(2450,0,1650,1400);kitchenSlabs(slab,4600);if(showcase==='餐厅内景'){const x=4100+D+shared();slab(x,1400,6400-x,3000,true);nicheFloor();slab(sliderWest,4400,6400-sliderWest,200)}}}
  else slab(x,y,X-x,Y-y)
  // Very soft contact shading anchored to furniture bases.
  for(const [i,f] of F.entries()){
@@ -2132,8 +2141,8 @@ const cadWalls=[
 [2150,-100,2750,100],[3650,-100,4200,100],[2150,100,2350,4500],[4000,100,4200,1300],
 [4000,1300,5100,kitchenReturnY+100],[6200,1300,6800,1500],[8600,1300,9300,1500],
 [6300,1500,6500,4500],[9100,1500,9300,6100],[9100,6900,9300,7400],
-[2150,4500,2925,4700],[2425,4700,2625,5000],[2425,6100,2625,8400],
-[5900,4500,6600,4700],[7450,4500,9100,4700],
+[2150,4500,kd.left-100,4700],[2425,4700,2625,5000],[2425,6100,2625,8400],
+[sliderEast-100,4500,6600,4700],[7450,4500,9100,4700],
 [7700,4700,7800,5800],[6700,5700,6850,5800],[6700,5800,6800,7200],
 [6700,7200,9100,7400],[9900,7200,10100,7400],[9900,7400,10100,12500],
 [8000,7400,8100,8400],[6700,8200,8000,8300],[6700,8300,6900,8400],
@@ -2146,7 +2155,12 @@ if(stepped()){
  wall(oldKitchenX,returnY,D+shared(),shared())
  wall(oldKitchenX,alcoveY(),shared(),doorY-alcoveY())
 }
-wall(kitchenDoorX(),doorY,bedroomDoorX()-kitchenDoorX(),200)
+// Kitchen-side pier and bedroom-side thin return meet flush on the dining face.
+wall(kd.right,doorY,pierCorner()-kd.right,200);boxes.at(-1).kitchenPier=true
+if(sliderWest>pierCorner()){
+ wall(pierCorner(),returnFaceY,sliderWest-pierCorner(),4600-returnFaceY)
+ boxes.at(-1).kitchenReturn=true
+}
 for(let [x,y,w,l,owner,side,reverse] of [[6950,5650,50,850,8,1,false],[6900,8300,850,50,7,1,false],[8150,9000,750,50,9,-1,false],[2050,8600,850,50,6,1,true],[6700,3650,50,850,3,1,true]]){
  box(x,y,w,l,wallMode?portalHeight()-50:680,0x916746,0,-1,'door')
  if(flat||!wallMode)continue
@@ -2185,7 +2199,7 @@ for(const {x,width,win,span} of bays){
 }
 buildWindows()
 makeDucts()
-if(!overlay)kitchenDoor(kitchenDoorX())
+if(!overlay)kitchenDoor()
 publicPanels()
 doorFinishes()
 mediaWall()
@@ -2623,9 +2637,11 @@ measureView()
 V.querySelectorAll('svg').forEach(n=>n.remove())
 if(renderer)renderer.domElement.style.display=flat?'none':'block'
 if(flat){
-let rects=boxes.filter(b=>b.type!='sillBase').map(b=>b.disk?'<circle cx="'+(b.x+b.w/2)+'" cy="'+(b.y+b.l/2)+'" r="'+b.l/2+'" fill="#'+b.c.toString(16).padStart(6,'0')+'"/>':'<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="'+(b.type=='floor'?'none':b.id==index?'#097d63':'#81796b')+'" stroke-width="'+(b.id==index?45:10)+'"/>').join('')
+// One outline for the stepped pier, without a false joint across its face.
+const pierPath=b=>'<path d="M'+kd.right+' '+doorY+' H'+pierCorner()+' V'+returnFaceY+' H'+sliderWest+' V4600 H'+kd.right+' Z" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="#81796b" stroke-width="10"/>'
+let rects=boxes.filter(b=>b.type!='sillBase'&&(!b.kitchenReturn||thickness)).map(b=>b.kitchenPier&&!thickness?pierPath(b):b.disk?'<circle cx="'+(b.x+b.w/2)+'" cy="'+(b.y+b.l/2)+'" r="'+b.l/2+'" fill="#'+b.c.toString(16).padStart(6,'0')+'"/>':'<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="'+(b.type=='floor'?'none':b.id==index?'#097d63':'#81796b')+'" stroke-width="'+(b.id==index?45:10)+'"/>').join('')
 
-V.insertAdjacentHTML('beforeend','<svg viewBox="'+[cx-W/2/scale,cy-H/2/scale,W/scale,H/scale].join(' ')+'">'+rects+ductSVG()+'<g fill="none" pointer-events="none"><path stroke="#624b39" stroke-width="14" d="'+arcPath+'"/>'+(overlay?'':'<path stroke="#754e35" stroke-width="13" stroke-dasharray="35 18" d="M3050 4500 A850 850 0 0 1 3900 3650"/>')+'</g>'+detailSvg()+'</svg>')
+V.insertAdjacentHTML('beforeend','<svg viewBox="'+[cx-W/2/scale,cy-H/2/scale,W/scale,H/scale].join(' ')+'">'+rects+ductSVG()+'<g fill="none" pointer-events="none"><path stroke="#624b39" stroke-width="14" d="'+arcPath+'"/>'+(overlay?'':'<path stroke="#754e35" stroke-width="13" stroke-dasharray="35 18" d="'+kitchenArc()+'"/>')+'</g>'+detailSvg()+'</svg>')
 }else{
 if(!renderer){try{renderer=new T.WebGLRenderer({antialias:true,alpha:true})}catch{flat=true;$('msg').textContent='3D 不可用，已切换平面';draw();return}
 renderer.setPixelRatio(Math.max(1,Math.min(2,Math.max(devicePixelRatio,1.5),Math.sqrt(4200000/Math.max(1,W*H)))));V.append(renderer.domElement);scene=new T.Scene();scene.add(new T.HemisphereLight(0xfffaff,0xffecd0,1.85));let sun=new T.DirectionalLight(0xfff4e1,2);sun.position.set(-4,8,4);scene.add(sun);const fill=new T.DirectionalLight(0xeaf3ff,1.12);fill.position.set(6,1,-3);scene.add(fill)}
