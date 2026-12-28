@@ -319,8 +319,8 @@ function kitchenChecks(){
 }
 
 // Four-room drawing, door reveals at about 3100 and 4000. All coordinates in mm.
-// 24 mm jambs allow 1 mm each side of the nominal 850 mm leaf.
-const kd={left:3100,right:4000,jamb:24,hinge:3975,axis:4500,leaf:850,thick:40}
+// 22 mm jambs allow 3 mm each side of the nominal 850 mm leaf.
+const kd={left:3100,right:4000,jamb:22,hinge:3975,axis:4500,leaf:850,thick:40}
 function kitchenDoor(){
  const {left,right,jamb,hinge,axis,leaf,thick}=kd,h=wallMode?portalHeight():725
  for(const x of [left,right-jamb])box(x,doorY,jamb,200,wallMode?2800:780,0x544c42,0,-1,'jamb')
