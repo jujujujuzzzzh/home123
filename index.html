@@ -161,6 +161,7 @@ header{justify-content:flex-start;gap:18px;padding:10px clamp(14px,2.6vw,40px);b
 <nav id=top class=tool hidden>
 <button id=leaveComparison onclick="toggleComparison()" hidden>退出对比</button>
 <select id=angle aria-label="视角" onchange="selectAngle(this.value)"><option id=insideAngle value="inside">房间近景</option><option value="0">北墙</option><option value="1">东墙</option><option value="2">南墙</option><option value="3">西墙</option></select>
+<button id=pantryDoor hidden onclick="pantryOpen=!pantryOpen;draw()">开杂物柜</button>
 <button id=runSweep onclick="playSweep()">模拟开门</button>
 <select id=applianceTray aria-label="电器柜抽拉托盘" onchange="setApplianceTray(this.value)" hidden><option value="">托盘收起</option><option value="air">拉出炸锅</option><option value="micro">拉出微波炉</option><option value="rice">拉出电饭煲</option></select>
 <button id=kdoor onclick="toggleKitchenDoor()">厨房门</button><button id=ice onclick="iceOpen=!iceOpen;draw()">冰箱门</button>
@@ -369,6 +370,7 @@ function inspectRoom(n){if(n===9)opening=90;
 function detailSvg(){
  if(overlay||thickness||!visibleF)return ''
  let out=''
+ if(threeSided()&&pantryOpen)out+='<path pointer-events="none" d="M5530 5252 A350 350 0 0 0 5880 4902 M5530 5252 A350 350 0 0 1 5880 5602" fill="none" stroke="#317668" stroke-width="10" stroke-dasharray="26 16"/>'
  const f=(comparing()||focusId===9&&!inNiche()||focusId===11&&inNiche())&&getUnit()
  if(f){
    const {x:ux,y:uy,d,r}=laundryHinge(f)
@@ -397,7 +399,7 @@ base[0]=['小次卧 · 单人床',5150,2200,1250,1900,530,'bed',3]
 base[base.findIndex(g=>g[0]==='小次卧 · 书桌')]=['小次卧 · 书桌',4375,3630,1400,350,750,'desk',3]
 
 state.storedSides=state.f.filter(f=>f[0].startsWith('主卧 · 床头柜'))
-state.f=state.f.filter(f=>!state.storedSides.includes(f))
+state.f=state.f.filter(f=>!state.storedSides.includes(f)&&f[0]!=='北次卧 · 衣柜')
 state.f.push(newWardrobe())
 const trialBed=state.f.find(f=>f[0]=='主卧 · 双人床')
 trialBed[2]=11000
@@ -425,10 +427,10 @@ let opening=0,frameId=0,sweepTarget=90,utility=false
 const comparing=()=>focusId===10&&!original
 const inNiche=()=>!original&&utility
 // Keep the saved suite position and the original developer layout immutable.
-let diningScheme='A'
+let diningScheme='A',pantryOpen=false
 const diningIslandHeight=2400
 // West edge and south counter stay fixed. Keep the east edge behind the stacked slider.
-const diningFootprint={west:4080,width:1100,entryDepth:450}
+const diningFootprint={west:4080,width:1450,entryDepth:450,buffetWidth:1100}
 const diningBay={counter:900,clear:750,slab:20,plinth:100,radius:110}
 const threeSided=()=>!original&&diningScheme==='B'
 function selectDining(key){
@@ -453,10 +455,11 @@ function arrangedFurniture(){
   result.push(['餐厅 · A 半高餐边柜',6574,6450,1600,420,1910,'hutch',1])
  }else{
   // Three non-overlapping volumes. Rear edge clears the sliding track and door trims.
-  const {west,width,entryDepth}=diningFootprint,storageDepth=width-entryDepth
+  const {west,width,entryDepth,buffetWidth}=diningFootprint,storageDepth=width-entryDepth
   result.push(['餐厅 · B 玄关柜（朝西）',west+entryDepth/2,5120,1000,entryDepth,diningIslandHeight,'foyer',1],
-   ['餐厅 · B 杂物柜（朝东）',west+entryDepth+storageDepth/2,5120,1000,storageDepth,diningIslandHeight,'store',3],
-   ['餐厅 · B 餐边柜（朝南）',west+width/2,5820,width,400,diningIslandHeight,'buffet',0])
+   ['餐厅 · B 步入式杂物柜（朝东）',west+entryDepth+storageDepth/2,5120,1000,storageDepth,diningIslandHeight,'store',3],
+   ['餐厅 · B 餐边柜（朝南）',west+buffetWidth/2,5820,buffetWidth,400,diningIslandHeight,'buffet',0],
+   ['餐厅 · B 杂物柜高格',west+(width+buffetWidth)/2,5820,width-buffetWidth,400,diningIslandHeight,'storeEnd',0])
  }
  return result
 }
@@ -741,7 +744,7 @@ function inSection(b){
  if(wallRoomId===1&&wallSide===1&&!original&&b.info?.[0]==='厨房 · 水槽')return false
  if(b.id>=0){
   const f=F[b.id],r=bounds(f)
-  if(wallRoomId===4&&wallSide===0&&threeSided()&&!['store','foyer','buffet'].includes(f[6]))return false
+  if(wallRoomId===4&&wallSide===0&&threeSided()&&!['store','storeEnd','foyer','buffet'].includes(f[6]))return false
   if(f[6]==='bed'&&wallSide!==({2:0,3:1,6:3,7:1})[wallRoomId])return false
   if(f[0].includes('衣柜')&&wallSide!==(wallRoomId===3?2:0))return false
   if(f[0].includes('台盆柜')&&wallSide!==(wallRoomId===8?2:1))return false
@@ -1647,7 +1650,7 @@ function studioVisible(b){
  if((b.media||b.tv)&&showcase==='电视墙')return true
  if(b.ceiling&&showcase!=='厨房内景')return false
  if(showcase==='洗烘剖视')return !b.roomOnly
- if(showcase==='餐厅墙面'&&b.id>=0&&['hutch','buffet','store','foyer'].includes(F[b.id][6]))return true
+ if(showcase==='餐厅墙面'&&b.id>=0&&['hutch','buffet','store','storeEnd','foyer'].includes(F[b.id][6]))return true
  if(showcase==='餐厅墙面'||showcase==='家政间内景')return b.id>=0&&F[b.id][0].startsWith('家政')||b.run||b.portal||b.owner===5&&b.wallFinish&&!b.media||['head','wall','duct','floor','door'].includes(b.type)
 
  if(b.roomOnly&&!sets[showcase])return false
@@ -1879,7 +1882,8 @@ function itemInfo(i,box){
  if(t==='cab'&&name.startsWith('北次卧')&&name.endsWith('衣柜'))note+=' · 双轨移门'
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
- if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'组合占地 '+diningFootprint.width+' × 1400 mm':'台高 '+diningBay.counter+' · 开放格净高 '+diningBay.clear+' mm','单面宽 × 深 × 高 · 试摆暂估']
+ if(t==='storeEnd')return [name,[w,d,h],'从杂物柜内部取用 · 下层留高格']
+ if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'站立区约 964 × 724 · 组合宽 '+diningFootprint.width+' mm':'台高 '+diningBay.counter+' · 开放格净高 '+diningBay.clear+' mm','单面宽 × 深 × 高 · 试摆暂估']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
 }
@@ -2021,11 +2025,64 @@ function towerDevices(k){
  }
 }
 
-// Shallow storage faces east. The front is flush with the bedroom side of the shifted wall.
+// Dimensions in the plan below are measured east and south from the northwest corner.
+// "store" faces east, so undo its furniture rotation for the internal floor plan.
+function walkIn(part,t,w,d,h){
+ const milk=0xf5f2ed,edge=0x8d8072,oak=0xc4a481,base=0xd0c5b5
+ const end=t==='storeEnd',open=pantryOpen&&!onElevation()
+ function panel(x,y,z,W,D,H,c=milk){
+  if(end)part(x,y,W,D,z,H,c,'finish')
+  else part(w-y-D,x,D,W,z,H,c,'finish')
+  const b=boxes.at(-1)
+  b.style=c===oak?'oak':'plain'
+  return b
+ }
+ const side=18,top=h-side
+ if(end){
+  // South return, accessed from inside the closet only. No false front door.
+  if(flat){
+   panel(0,0,0,w,d,h,0xece4d8)
+   panel(w-side,0,0,side,d,h,milk)
+   panel(0,d-side,0,w-side,side,h,milk)
+   return
+  }
+  panel(0,0,0,w,d-45,100,base)
+  panel(0,0,100,w-side,d-side,side,oak)
+  panel(w-side,0,100,side,d,h-100)
+  panel(0,d-side,100,w-side,side,h-100)
+  panel(0,0,118,side,d-side,top-118)
+  for(const z of [1750,2070])panel(side,0,z,w-2*side,d-side,side,oak)
+  if(!open)panel(0,0,top,w-side,d-side,side)
+  return
+ }
+ // Enclosure with no threshold or base across the walk-in floor.
+ panel(0,0,0,side,w,top)
+ panel(side,0,0,d-2*side,side,top)
+ panel(d-side,0,0,side,282,top)
+ panel(side,w-side,0,d-350-side,side,top)
+ panel(d-side,w-side,0,side,side,top)
+ const shelf=z=>panel(side,side,z,d-2*side,240,side,oak)
+ if(flat)shelf(0)
+ else {
+  for(const z of [100,480,850,1220,1590,1960]){
+   const board=shelf(z)
+   board.info=['杂物柜 · 北侧层板',[d-2*side,240,side],'离地 '+z+' mm']
+  }
+  if(!open)panel(0,0,top,d,w,side)
+ }
+ // In the open cutaway the lid is hidden to let the user inspect the shelves.
+ for(const j of [0,1]){
+  const door=open?panel(d,j?982:264,4,348,18,top-8):panel(d-side,283+350*j,4,18,348,top-8)
+  door.pantryDoor=true
+  door.info=['杂物柜 · 东侧双开门',[350,18,top-8],'单扇名义宽度 · 门洞 700 mm']
+ }
+ if(!open)panel(d-side+1,631,4,16,2,top-8,edge)
+}
+
 // Cabinet-local coordinates: the door face is at v=d. part() rotates the complete module.
 // Each face uses its own front axis. West and south share one open L with a radiused outside corner.
 function diningIsland(part,t,w,d,h){
- const west=t==='foyer',east=t==='store',south=t==='buffet'
+ const west=t==='foyer',south=t==='buffet'
  const {counter,clear,slab,plinth,radius}=diningBay,upper=counter+clear
  const milk=0xf5f2ed,wood=0xc4a481,reveal=0x625748,toe=0xd0c5b5
  function piece(x,y,z,W,D,H,c,r=0){
@@ -2054,7 +2111,6 @@ function diningIsland(part,t,w,d,h){
    piece(w-4,0,z,4,d-0.4,H,reveal)
   }else piece(half+2,0,z,half-2,d,H,milk)
  }
- if(east){bank(plinth,h-plinth);return}
  bank(plinth,counter-slab-plinth)
  piece(0,0,counter-slab,span,d,slab,wood,south?radius:0)
  bank(upper,h-upper)
@@ -2449,7 +2505,9 @@ function part(a,b,u,v,z,H,c,kind="part"){for(let j=0;j<r;j++) [a,b,u,v]=[l-b-v,a
 let {cream,wood,dark}=colors
 const body=(col,H=h)=>part(0,0,w,l,0,H,col)
 const ivory=0xf9f5e9,linen=0xb6aa98
-if(['hutch','foyer','store','buffet'].includes(t)){
+if(t==='store'||t==='storeEnd'){
+ walkIn(part,t,w,l,h)
+}else if(['hutch','foyer','buffet'].includes(t)){
  diningCabinet(part,t,w,l,h)
 }else if(t==='rack'){
  const metal=0x645c52,lip=0xa18a72,tray=0xe3d7c4
@@ -2659,7 +2717,7 @@ const planGroups=[
   read:()=>original?null:kitchenScheme,choose:selectKitchen
  },
  {
-  id:'diningPlan',name:'餐边柜',tags:'玄关 杂物柜 半高 转角 开放格 三面柜',
+  id:'diningPlan',name:'餐边柜',tags:'玄关 步入式 杂物柜 半高 转角 开放格 三面柜',
   icon:'M2 3h16v14H2zM2 10h16M10 10v7M5 6h4M13 6h2',
   options:[['A','A半高柜','diningA'],['B','B三面柜','diningB']],
   read:()=>original?null:diningScheme,choose:selectDining
@@ -2772,6 +2830,10 @@ function ui(){
  $('insideAngle').textContent=rooms[focusId][0]+'近景'
  $('angle').value=onElevation()?String(wallSide):'inside'
  const controls=!onElevation()&&visibleF
+ $('pantryDoor').hidden=!(controls&&threeSided()&&!trial&&[0,4].includes(focusId))
+ $('pantryDoor').textContent=pantryOpen?'关杂物柜':'开杂物柜'
+ $('pantryDoor').setAttribute('aria-pressed',String(pantryOpen))
+ $('pantryDoor').title='开门时剖去杂物柜顶板，方便看内部'
  $('runSweep').hidden=!(controls&&(trial||focusId===9&&!inNiche()||focusId===11&&inNiche())&&!original&&getUnit())
  $('applianceTray').hidden=original||focusId!==1||!visibleF||onElevation()&&(wallSide!==1||bareWall)
  $('applianceTray').value=trayChoice
@@ -3002,7 +3064,7 @@ function openStudy(){
  if(h==='#tv85'){televisionView();return}
  const elevation=h.match(/^#walls-([1-9])-([0-3])$/)
  if(elevation){lookWall(+elevation[1],+elevation[2]);return}
- const views={'#kitchen':'厨房内景','#utility':'家政间内景','#ensuite':'主卫内景','#master':'主卧内景','#north':'北次卧内景','#small':'小次卧内景','#south':'南次卧内景','#living':'客厅内景','#dining':'餐厅内景','#guestbath':'客卫内景','#northcloset':'北卧衣柜'}
+ const views={'#kitchen':'厨房内景','#utility':'家政间内景','#ensuite':'主卫内景','#master':'主卧内景','#north':'北次卧内景','#small':'小次卧内景','#south':'南次卧内景','#living':'客厅内景','#dining':'餐厅内景','#guestbath':'客卫内景','#northcloset':'北次卧内景'}
  if(views[h])return displayCab(views[h])
  if(h==='#panel-inside'||h==='#panels'){exposeUtility=h==='#panel-inside';return displayCab('餐厅墙面')}
  if(h==='#bath'||h==='#washer'||h==='#pipes'||h==='#kitchen-pipes'){
