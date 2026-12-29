@@ -426,6 +426,7 @@ const comparing=()=>focusId===10&&!original
 const inNiche=()=>!original&&utility
 // Keep the saved suite position and the original developer layout immutable.
 let diningScheme='A'
+const diningIslandHeight=2400
 const threeSided=()=>!original&&diningScheme==='B'
 function selectDining(key){
  diningScheme=key
@@ -449,9 +450,9 @@ function arrangedFurniture(){
   result.push(['餐厅 · A 半高餐边柜',6574,6450,1600,420,1910,'hutch',1])
  }else{
   // Three non-overlapping volumes. Rear edge clears the sliding track and door trims.
-  result.push(['餐厅 · B 玄关柜（朝西）',4255,5120,1000,350,ceilingHeight,'foyer',1],
-   ['餐厅 · B 杂物柜（朝东）',4685,5120,1000,510,2400,'store',3],
-   ['餐厅 · B 餐边柜（朝南）',4510,5820,860,400,ceilingHeight,'buffet',0])
+  result.push(['餐厅 · B 玄关柜（朝西）',4255,5120,1000,350,diningIslandHeight,'foyer',1],
+   ['餐厅 · B 杂物柜（朝东）',4685,5120,1000,510,diningIslandHeight,'store',3],
+   ['餐厅 · B 餐边柜（朝南）',4510,5820,860,400,diningIslandHeight,'buffet',0])
  }
  return result
 }
@@ -1853,7 +1854,7 @@ function itemInfo(i,box){
  if(t==='cab'&&name.startsWith('北次卧')&&name.endsWith('衣柜'))note+=' · 双轨移门'
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
- if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'出风口下方留空 · 组合占地 860 × 1400 mm':'西侧 300 到顶 · 风口下柜高 2400 mm','单面宽 × 深 × 最高 · 试摆暂估']
+ if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],'组合占地 860 × 1400 mm','单面宽 × 深 × 高 · 试摆暂估']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
 }
@@ -2054,17 +2055,10 @@ function diningCabinet(part,t,w,d,h){
   p(0,0,1890,w,280,20,walnut,'oak')
   return
  }
- // B has independent backs, with a ceiling return only on the west.
+ // All three cabinet sections have a level finished top below the fixed vent.
  const split=storage?1900:entry?1460:1510,plinth=entry?160:78
- // Preserve the fixed north vent (x=4420..5420), leave the entire throw clear.
- const top=2400,capWidth=300
+ const top=h
  p(0,0,top-18,w,d,18,light,'oak')
- if(entry){
-  p(0,d-capWidth,top,136,capWidth,2668-top,front,'porcelain')
-  p(136,d-capWidth,top,w-136,capWidth,h-top,front,'porcelain')
- }else if(!storage){
-  p(0,0,top,capWidth,d,h-top,front,'porcelain')
- }
  p(0,0,0,w,d-38,plinth,base)
  if(entry)p(10,d-38,plinth-10,w-20,26,10,0xffefc3)
  if(storage){
@@ -2532,8 +2526,7 @@ rects.forEach((r,i)=>{
  if(F[i][6]==='fridge'&&F[i][5]>2000&&a<3050&&c>2450&&b<3700&&d>2600)issues.push([i,-1,'冰箱超过吊柜底边 2000'])
  for(const [name,,,parts] of ducts)if(parts.some(([x,y,w,d])=>hit(r,[x,y,x+w,y+d])))issues.push([i,-1,F[i][0]+' · 占用'+name])
  if(boxes.some(o=>o.type=='bay'&&hit(r,[o.x,o.y,o.x+o.w,o.y+o.l])))issues.push([i,-1,F[i][0]+' · 飘窗占地'])
- if(boxes.some(o=>o.id<0&&!(o.media&&F[i][0]==='客厅 · 电视柜')&&o.type!='duct'&&o.type!='bay'&&o.type!='floor'&&o.type!='door'&&o.type!='kLeaf'&&o.type!='head'&&(o.type!='upper'&&o.type!='finish'||o.z<F[i][5])&&
-  (!o.roomOnly||!['store','foyer'].includes(F[i][6])||boxes.some(p=>p.id===i&&p.z<o.z+o.h&&o.z<p.z+p.h&&hit([p.x,p.y,p.x+p.w,p.y+p.l],[o.x,o.y,o.x+o.w,o.y+o.l])))&&hit(r,[o.x,o.y,o.x+o.w,o.y+o.l])))issues.push([i,-1,F[i][0]+' · 墙窗或台面'])
+ if(boxes.some(o=>o.id<0&&!(o.media&&F[i][0]==='客厅 · 电视柜')&&o.type!='duct'&&o.type!='bay'&&o.type!='floor'&&o.type!='door'&&o.type!='kLeaf'&&o.type!='head'&&(o.type!='upper'&&o.type!='finish'||o.z<F[i][5])&&hit(r,[o.x,o.y,o.x+o.w,o.y+o.l])))issues.push([i,-1,F[i][0]+' · 墙窗或台面'])
  if(doors.some(([x,y,u,v,R])=>Math.max(u*(a-x),u*(c-x))>0&&Math.max(v*(b-y),v*(d-y))>0&&Math.hypot(Math.max(a-x,x-c,0),Math.max(b-y,y-d,0))<R))issues.push([i,-1,F[i][0]+' · 门扇扫过'])
  if(![[a,b],[a,d],[c,b],[c,d]].every(([x,y])=>boxes.some(o=>o.type=='floor'&&x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.l)))issues.push([i,-1,F[i][0]+' · 超出地面'])
 })
