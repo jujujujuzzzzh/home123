@@ -490,14 +490,24 @@ function masterHead(part,w,h){
   piece(a+14,20,len-28,34,base,top-116-base,0xcbbcae,16,true)
  }
 }
-// Pale, narrow vertical panels with a darker perimeter and a flush, unlit headboard.
-function masterWall(add,start,end,top){
- const span=end-start,frame=0x534033,b=mainSpace().r
- // Photo 16: dark inlays line up with the two ends of the headboard.
- // Split the facing so seams and metal never occupy the same surface.
+// Photo 16 suggests the accent strips flank the sample bed. The reference
+// plan shows 1800 x 2000, with ~450 from its south edge to the bay front.
+// These are estimated, fixed wall coordinates independent of our furniture.
+const masterReference={bedWidth:1800,bayGap:450,wallStart:9200}
+function masterInlayCenters(){
+ const south=bay().y-masterReference.bayGap
+ return [south-masterReference.bedWidth,south]
+}
+function masterWall(add,exposed,end,top){
+ const start=masterReference.wallStart,span=end-start,frame=0x534033
+ const [north,south]=masterInlayCenters()
  const edge=4,rail=16,cap=2640,dark=0x422f22
- add(9998,start,2,span,0,top,0x786752,'plain')
- function front(y,len,z,h,c){return add(9990,y,8,len,z,h,c,'plain')}
+ // Crop only the part physically covered by the 600 deep wardrobe.
+ add(9998,exposed,2,end-exposed,0,top,0x786752,'plain')
+ function front(y,len,z,h,c,style='plain'){
+  const from=Math.max(y,exposed)
+  if(y+len>from)return add(9990,from,8,y+len-from,z,h,c,style)
+ }
  front(start,edge,0,top,frame)
  front(end-edge,edge,0,top,frame)
  front(start+edge,span-2*edge,cap,18,dark)
@@ -507,16 +517,17 @@ function masterWall(add,start,end,top){
   for(let i=0;i<n;i++){
    const y=lo+i*(w+gap)
    if(i)front(y-gap,gap,0,cap,0xa09280)
-   front(y,w,0,cap,0xe3dccc).style='masterOak'
+   front(y,w,0,cap,0xe3dccc,'masterOak')
   }
  }
- field(start+edge,b.y-rail/2,2)
- field(b.y+rail/2,b.end-rail/2,8)
- field(b.end+rail/2,end-edge,1)
- for(const center of [b.y,b.end]){
+ field(start+edge,north-rail/2,2)
+ field(north+rail/2,south-rail/2,9)
+ field(south+rail/2,end-edge,2)
+ for(const center of [north,south]){
   const strip=front(center-rail/2,rail,0,cap,dark)
-  strip.masterInlay=true
+  if(strip)strip.masterInlay=true
  }
+ const b=mainSpace().r
  if(!visibleF||onElevation()&&bareWall)return
  const W=b.end-b.y
  add(b.right,b.y,9990-b.right,W,615,masterFit.head-615,frame,'plain')
@@ -1553,7 +1564,8 @@ function finishes(){
  const top=ceilingHeight
  // The 10 mm facing is contained within the existing 50 mm head recess.
  label(7,'主卧 · 东墙浅木饰面',sillStart-M,10,top)
- masterWall(add,M,sillStart,top)
+ const showFullEast=!visibleF||showcase==='主卧内景'||onElevation()&&wallRoomId===7&&wallSide===1
+ masterWall(add,showFullEast?masterReference.wallStart:M,sillStart,top)
  panel(5,'客厅 · 沙发背景护墙板',6800,sofaStart,sillStart,-1,65,top,14,5,0xe2dbcd,'plaster')
 
  // Keep skirtings off wardrobes, the desk, openings and window seats.
