@@ -427,6 +427,7 @@ const inNiche=()=>!original&&utility
 // Keep the saved suite position and the original developer layout immutable.
 let diningScheme='A'
 const diningIslandHeight=2400
+const diningBay={counter:900,clear:750,slab:20,plinth:100,radius:110}
 const threeSided=()=>!original&&diningScheme==='B'
 function selectDining(key){
  diningScheme=key
@@ -1295,10 +1296,16 @@ function architecturalSurfaces(){
 function curvedPanel(b){
  const a=b.axis==='x'?b.l:b.w,l=b.axis?b.h:b.l,d=b.axis==='x'?b.w:b.axis?b.l:b.h
  const r=Math.min(b.radius,a/2,l/2),s=new T.Shape()
+ if(b.swCorner){
+  // Local shape Y points north after the slab is rotated into the room.
+  s.moveTo(0,r);s.absarc(r,r,r,Math.PI,Math.PI*1.5,false)
+  s.lineTo(a,0);s.lineTo(a,l);s.lineTo(0,l);s.closePath()
+ }else{
  s.moveTo(r,0);s.lineTo(a-r,0);s.quadraticCurveTo(a,0,a,r)
  s.lineTo(a,l-r);s.quadraticCurveTo(a,l,a-r,l)
  s.lineTo(r,l);s.quadraticCurveTo(0,l,0,l-r)
  s.lineTo(0,r);s.quadraticCurveTo(0,0,r,0)
+ }
  const g=new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:false,curveSegments:14})
  const uv=g.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/a,uv.getY(i)/l)
@@ -1458,6 +1465,21 @@ function surface(style){
   }
   c.putImageData(rgba,0,0)
   const map=new T.CanvasTexture(cv);map.anisotropy=4;surfaceMaps.set(style,map);return map
+ }
+ if(style==='shelfShade'){
+  if(surfaceMaps.has(style))return surfaceMaps.get(style)
+  const cv=document.createElement('canvas'),g=cv.getContext('2d')
+  cv.width=cv.height=256
+  const shade=g.createLinearGradient(0,0,0,256)
+  for(const [t,c] of [[0,'#645344'],[.09,'#948677'],[.36,'#b8b0a6'],[.84,'#cfcbc5'],[1,'#a4988b']])shade.addColorStop(t,c)
+  g.fillStyle=shade;g.fillRect(0,0,256,256)
+  const edges=g.createLinearGradient(0,0,256,0)
+  for(const [t,a] of [[0,.2],[.16,0],[.86,0],[1,.2]])edges.addColorStop(t,'rgba(58,39,29,'+a+')')
+  g.fillStyle=edges;g.fillRect(0,0,256,256)
+  const texture=new T.CanvasTexture(cv)
+  texture.colorSpace=T.SRGBColorSpace
+  surfaceMaps.set(style,texture)
+  return texture
  }
  if(!['fluted','oak','pad','stone','tile','porcelain','floorwood','plaster','reed','gloss','drape','vein'].includes(style))return null
  if(surfaceMaps.has(style))return surfaceMaps.get(style)
@@ -1854,7 +1876,7 @@ function itemInfo(i,box){
  if(t==='cab'&&name.startsWith('北次卧')&&name.endsWith('衣柜'))note+=' · 双轨移门'
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
- if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],'组合占地 860 × 1400 mm','单面宽 × 深 × 高 · 试摆暂估']
+ if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'组合占地 860 × 1400 mm':'台高 '+diningBay.counter+' · 开放格净高 '+diningBay.clear+' mm','单面宽 × 深 × 高 · 试摆暂估']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
 }
@@ -1998,16 +2020,62 @@ function towerDevices(k){
 
 // Shallow storage faces east. The front is flush with the bedroom side of the shifted wall.
 // Cabinet-local coordinates: the door face is at v=d. part() rotates the complete module.
+// Each face uses its own front axis. West and south share one open L with a radiused outside corner.
+function diningIsland(part,t,w,d,h){
+ const west=t==='foyer',east=t==='store',south=t==='buffet'
+ const {counter,clear,slab,plinth,radius}=diningBay,upper=counter+clear
+ const milk=0xf5f2ed,wood=0xc4a481,reveal=0x625748,toe=0xd0c5b5
+ function piece(x,y,z,W,D,H,c,r=0){
+  part(x,y,W,D,z,H,c,'finish')
+  const b=boxes.at(-1)
+  b.style=c===wood?'oak':z===counter&&H===clear?'shelfShade':'plain'
+  if(r)Object.assign(b,{radius:r,swCorner:true})
+ }
+ if(flat){
+  piece(0,0,0,w,d,h,milk,south?radius:0)
+  const start=south?radius:0
+  piece(start,d-20,0,w-start,20,h,0xb8aa99)
+  for(const x of [w/4,3*w/4])piece(x-55,d-20,0,110,20,h,milk)
+  return
+ }
+ const recess=45,span=south?w-18:w
+ if(south)piece(recess,0,0,w-2*recess,d-recess,plinth,toe,radius-recess)
+ else piece(0,0,0,w,d-recess,plinth,toe)
+ // Plain flush panels with a recessed joint at the centre. No cross rail on the east face.
+ function bank(z,H){
+  const half=span/2
+  piece(0,0,z,half-2,d,H,milk,south?radius:0)
+  piece(half-2,0,z,4,d-0.4,H,reveal)
+  if(west){
+   piece(half+2,0,z,half-6,d,H,milk)
+   piece(w-4,0,z,4,d-0.4,H,reveal)
+  }else piece(half+2,0,z,half-2,d,H,milk)
+ }
+ if(east){bank(plinth,h-plinth);return}
+ bank(plinth,counter-slab-plinth)
+ piece(0,0,counter-slab,span,d,slab,wood,south?radius:0)
+ bank(upper,h-upper)
+ if(west){
+  piece(0,0,counter,w,18,clear,milk)
+  piece(0,18,counter,18,d-18,clear,milk)
+ }else{
+  // The first 350 mm is the continuation of the entry counter, without an end panel.
+  piece(350,0,counter,span-350,18,clear,milk)
+  // White end panel conceals the shelf and the worktop from the east.
+  piece(span,0,plinth,17.6,4,h-plinth,reveal)
+  piece(span,4,plinth,18,d-4,h-plinth,milk)
+ }
+}
 function diningCabinet(part,t,w,d,h){
- const A=t==='hutch',entry=t==='foyer',storage=t==='store'
- const walnut=0x603728,edge=0x3b251d,light=0xc4a586,ink=0x42362e,brass=0xc7975a
- const timber=A?walnut:light,front=A?0x704333:0xe6ded0,base=A?edge:ink
+ if(t!=='hutch')return diningIsland(part,t,w,d,h)
+ const walnut=0x603728,edge=0x3b251d,brass=0xc7975a
+ const timber=walnut,front=0x704333,base=edge
  function p(x,y,z,W,D,H,c,style){
   part(x,y,W,D,z,H,c)
   if(style)boxes.at(-1).style=style
  }
  if(flat){
-  p(0,0,0,w,d,h,A?0x9b6a4c:entry?0xc6ac8e:storage?0xe0d4c2:0xb48f71)
+  p(0,0,0,w,d,h,0x9b6a4c)
   p(0,d-32,0,w,32,h,base)
   // A narrow front line shows which way each section faces.
   for(let j=0;j<2;j++)p(w*(j+.5)/2-60,d-31,0,120,30,h,0xf3e4ce)
@@ -2031,54 +2099,27 @@ function diningCabinet(part,t,w,d,h){
   for(const X of [x,x+W-18])p(X,16,z,18,D-16,H,timber,'oak')
   p(x+18,D-54,z+H-6,W-36,24,6,0xffefc3)
  }
- if(A){
-  // Walnut hutch, smoked display doors, brass pulls, reeded panel and stone worktop.
-  p(0,0,0,w,d-22,72,edge)
-  p(0,0,72,w,d-26,800,edge,'oak')
-  panels(0,420,72,800,d-6,1,front,'fluted')
-  panels(420,1180,720,152,d-6,2,walnut)
-  for(const x of [650,1240])p(x,d-6,790,130,6,8,brass,'bronze')
-  for(const x of [420,1010])glass(x+2,586,75,642,d-6)
-  p(0,0,872,w,d,28,0xf2e3d1,'vein')
-  litBay(0,w,900,490,280,0xbd926a)
-  p(18,16,1300,w-36,16,84,edge)
-  for(const x of [500,730,960]){
-   p(x,32,1318,48,5,48,0x30271f)
-   for(const j of [12,30])p(x+j,37,1336,5,2,14,0xae8960)
-  }
-  p(0,0,1390,w,280,20,walnut,'oak')
-  litBay(0,1060,1410,480,260,0x815740)
-  p(18,16,1540,1024,244,16,walnut,'oak')
-  for(const x of [18,530])glass(x,512,1556,334,280)
-  p(1060,0,1410,540,260,480,edge)
-  panels(1060,540,1410,480,280,1,front,'fluted')
-  p(0,0,1890,w,280,20,walnut,'oak')
-  return
+ // Walnut hutch, smoked display doors, brass pulls, reeded panel and stone worktop.
+ p(0,0,0,w,d-22,72,edge)
+ p(0,0,72,w,d-26,800,edge,'oak')
+ panels(0,420,72,800,d-6,1,front,'fluted')
+ panels(420,1180,720,152,d-6,2,walnut)
+ for(const x of [650,1240])p(x,d-6,790,130,6,8,brass,'bronze')
+ for(const x of [420,1010])glass(x+2,586,75,642,d-6)
+ p(0,0,872,w,d,28,0xf2e3d1,'vein')
+ litBay(0,w,900,490,280,0xbd926a)
+ p(18,16,1300,w-36,16,84,edge)
+ for(const x of [500,730,960]){
+  p(x,32,1318,48,5,48,0x30271f)
+  for(const j of [12,30])p(x+j,37,1336,5,2,14,0xae8960)
  }
- // All three cabinet sections have a level finished top below the fixed vent.
- const split=storage?1900:entry?1460:1510,plinth=entry?160:78
- const top=h
- p(0,0,top-18,w,d,18,light,'oak')
- p(0,0,0,w,d-38,plinth,base)
- if(entry)p(10,d-38,plinth-10,w-20,26,10,0xffefc3)
- if(storage){
-  p(0,0,plinth,w,d-20,top-18-plinth,ink)
-  panels(0,w,plinth,split-plinth,d,2,front,'porcelain')
-  panels(0,w,split,top-18-split,d,2,front,'porcelain')
-  p(w/2-2,d-10,840,4,10,380,ink,'bronze')
-  return
- }
- const counter=entry?970:900
- p(0,0,plinth,w,d-20,counter-plinth-24,ink)
- panels(0,w,plinth,counter-plinth-24,d,2,front,'porcelain')
- p(0,0,counter-24,w,d,24,entry?light:0xfffaf0,entry?'oak':'vein')
- litBay(0,w,counter,split-counter,d,entry?0x946f50:0xaa815c)
- p(0,0,split,w,d-20,top-18-split,ink)
- panels(0,w,split,top-18-split,d,2,front,'porcelain')
- if(!entry){
-  p(20,16,split-104,w-40,14,64,ink)
-  for(const x of [180,254])p(x,30,split-94,44,4,44,0x706558)
- }
+ p(0,0,1390,w,280,20,walnut,'oak')
+ litBay(0,1060,1410,480,260,0x815740)
+ p(18,16,1540,1024,244,16,walnut,'oak')
+ for(const x of [18,530])glass(x,512,1556,334,280)
+ p(1060,0,1410,540,260,480,edge)
+ panels(1060,540,1410,480,280,1,front,'fluted')
+ p(0,0,1890,w,280,20,walnut,'oak')
 }
 function buildNicheCabinet(k){
  const x=oldKitchenX+shared(),y=alcoveY(),w=doorY-y,d=k+shared()-x,H=2680
@@ -2614,7 +2655,7 @@ const planGroups=[
   read:()=>original?null:kitchenScheme,choose:selectKitchen
  },
  {
-  id:'diningPlan',name:'餐边柜',tags:'玄关 杂物柜 半高 通顶 三面柜',
+  id:'diningPlan',name:'餐边柜',tags:'玄关 杂物柜 半高 转角 开放格 三面柜',
   icon:'M2 3h16v14H2zM2 10h16M10 10v7M5 6h4M13 6h2',
   options:[['A','A半高柜','diningA'],['B','B三面柜','diningB']],
   read:()=>original?null:diningScheme,choose:selectDining
@@ -2778,7 +2819,11 @@ if(renderer)renderer.domElement.style.display=flat?'none':'block'
 if(flat){
 // One outline for the stepped pier, without a false joint across its face.
 const pierPath=b=>'<path d="M'+kd.right+' '+doorY+' H'+pierCorner()+' V'+returnFaceY+' H'+sliderWest+' V4600 H'+kd.right+' Z" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="#81796b" stroke-width="10"/>'
-let rects=boxes.filter(b=>b.type!='sillBase'&&(!b.kitchenReturn||thickness)).map(b=>b.kitchenPier&&!thickness?pierPath(b):b.disk?'<circle cx="'+(b.x+b.w/2)+'" cy="'+(b.y+b.l/2)+'" r="'+b.l/2+'" fill="#'+b.c.toString(16).padStart(6,'0')+'"/>':'<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="'+(b.type=='floor'?'none':b.id==index?'#097d63':'#81796b')+'" stroke-width="'+(b.id==index?45:10)+'"/>').join('')
+function swPlan(b){
+ const {x,y,w,l,radius:r}=b
+ return '<path data-i="'+b.id+'" d="M'+x+' '+y+'h'+w+'v'+l+'h-'+(w-r)+'a'+r+' '+r+' 0 0 1 -'+r+' -'+r+'Z" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="#81796b" stroke-width="10"/>'
+}
+let rects=boxes.filter(b=>b.type!='sillBase'&&(!b.kitchenReturn||thickness)).map(b=>b.kitchenPier&&!thickness?pierPath(b):b.swCorner?swPlan(b):b.disk?'<circle cx="'+(b.x+b.w/2)+'" cy="'+(b.y+b.l/2)+'" r="'+b.l/2+'" fill="#'+b.c.toString(16).padStart(6,'0')+'"/>':'<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="'+(b.type=='floor'?'none':b.id==index?'#097d63':'#81796b')+'" stroke-width="'+(b.id==index?45:10)+'"/>').join('')
 
 V.insertAdjacentHTML('beforeend','<svg viewBox="'+[cx-W/2/scale,cy-H/2/scale,W/scale,H/scale].join(' ')+'">'+rects+ductSVG()+'<g fill="none" pointer-events="none"><path stroke="#624b39" stroke-width="14" d="'+arcPath+'"/>'+(overlay?'':'<path stroke="#754e35" stroke-width="13" stroke-dasharray="35 18" d="'+kitchenArc()+'"/>')+'</g>'+detailSvg()+'</svg>')
 }else{
