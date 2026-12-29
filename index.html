@@ -430,7 +430,7 @@ const inNiche=()=>!original&&utility
 let diningScheme='A',pantryOpen=false
 const diningIslandHeight=2400
 // West edge and south counter stay fixed. Keep the east edge behind the stacked slider.
-const diningFootprint={west:4080,width:1450,entryDepth:450,buffetWidth:1100}
+const diningFootprint={west:4080,width:1450,entryDepth:450,buffetWidth:1200}
 const diningBay={counter:900,clear:750,slab:20,plinth:100,radius:110}
 const threeSided=()=>!original&&diningScheme==='B'
 function selectDining(key){
@@ -1882,7 +1882,7 @@ function itemInfo(i,box){
  if(t==='cab'&&name.startsWith('北次卧')&&name.endsWith('衣柜'))note+=' · 双轨移门'
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
- if(t==='storeEnd')return [name,[w,d,h],'从杂物柜内部取用 · 下层留高格']
+ if(t==='storeEnd')return [name,[w,d,h],'内部净宽 ' + (w-36) + ' mm · 从杂物柜内取用']
  if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'站立区约 964 × 724 · 组合宽 '+diningFootprint.width+' mm':'台高 '+diningBay.counter+' · 开放格净高 '+diningBay.clear+' mm','单面宽 × 深 × 高 · 试摆暂估']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
@@ -2049,7 +2049,8 @@ function walkIn(part,t,w,d,h){
   panel(0,0,0,w,d-45,100,base)
   panel(0,0,100,w-side,d-side,side,oak)
   panel(w-side,0,100,side,d,h-100)
-  panel(0,d-side,100,w-side,side,h-100)
+  panel(0,d-side,100,3,side-.5,h-100,edge)
+  panel(3,d-side,100,w-side-3,side,h-100)
   panel(0,0,118,side,d-side,top-118)
   for(const z of [1750,2070])panel(side,0,z,w-2*side,d-side,side,oak)
   if(!open)panel(0,0,top,w-side,d-side,side)
@@ -2059,7 +2060,7 @@ function walkIn(part,t,w,d,h){
  panel(0,0,0,side,w,top)
  panel(side,0,0,d-2*side,side,top)
  panel(d-side,0,0,side,282,top)
- panel(side,w-side,0,d-350-side,side,top)
+ panel(side,w-side,0,diningFootprint.buffetWidth-diningFootprint.entryDepth-side,side,top)
  panel(d-side,w-side,0,side,side,top)
  const shelf=z=>panel(side,side,z,d-2*side,240,side,oak)
  if(flat)shelf(0)
