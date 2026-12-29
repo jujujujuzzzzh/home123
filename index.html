@@ -427,6 +427,8 @@ const inNiche=()=>!original&&utility
 // Keep the saved suite position and the original developer layout immutable.
 let diningScheme='A'
 const diningIslandHeight=2400
+// West edge and south counter stay fixed. Keep the east edge behind the stacked slider.
+const diningFootprint={west:4080,width:1100,entryDepth:450}
 const diningBay={counter:900,clear:750,slab:20,plinth:100,radius:110}
 const threeSided=()=>!original&&diningScheme==='B'
 function selectDining(key){
@@ -451,9 +453,10 @@ function arrangedFurniture(){
   result.push(['餐厅 · A 半高餐边柜',6574,6450,1600,420,1910,'hutch',1])
  }else{
   // Three non-overlapping volumes. Rear edge clears the sliding track and door trims.
-  result.push(['餐厅 · B 玄关柜（朝西）',4255,5120,1000,350,diningIslandHeight,'foyer',1],
-   ['餐厅 · B 杂物柜（朝东）',4685,5120,1000,510,diningIslandHeight,'store',3],
-   ['餐厅 · B 餐边柜（朝南）',4510,5820,860,400,diningIslandHeight,'buffet',0])
+  const {west,width,entryDepth}=diningFootprint,storageDepth=width-entryDepth
+  result.push(['餐厅 · B 玄关柜（朝西）',west+entryDepth/2,5120,1000,entryDepth,diningIslandHeight,'foyer',1],
+   ['餐厅 · B 杂物柜（朝东）',west+entryDepth+storageDepth/2,5120,1000,storageDepth,diningIslandHeight,'store',3],
+   ['餐厅 · B 餐边柜（朝南）',west+width/2,5820,width,400,diningIslandHeight,'buffet',0])
  }
  return result
 }
@@ -1876,7 +1879,7 @@ function itemInfo(i,box){
  if(t==='cab'&&name.startsWith('北次卧')&&name.endsWith('衣柜'))note+=' · 双轨移门'
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
- if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'组合占地 860 × 1400 mm':'台高 '+diningBay.counter+' · 开放格净高 '+diningBay.clear+' mm','单面宽 × 深 × 高 · 试摆暂估']
+ if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'组合占地 '+diningFootprint.width+' × 1400 mm':'台高 '+diningBay.counter+' · 开放格净高 '+diningBay.clear+' mm','单面宽 × 深 × 高 · 试摆暂估']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
 }
@@ -2059,8 +2062,9 @@ function diningIsland(part,t,w,d,h){
   piece(0,0,counter,w,18,clear,milk)
   piece(0,18,counter,18,d-18,clear,milk)
  }else{
-  // The first 350 mm is the continuation of the entry counter, without an end panel.
-  piece(350,0,counter,span-350,18,clear,milk)
+  // Continue the west worktop round the open corner up to the storage back.
+  const joint=diningFootprint.entryDepth
+  piece(joint,0,counter,span-joint,18,clear,milk)
   // White end panel conceals the shelf and the worktop from the east.
   piece(span,0,plinth,17.6,4,h-plinth,reveal)
   piece(span,4,plinth,18,d-4,h-plinth,milk)
