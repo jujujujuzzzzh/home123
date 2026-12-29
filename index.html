@@ -399,7 +399,7 @@ base[0]=['小次卧 · 单人床',5150,2200,1250,1900,530,'bed',3]
 base[base.findIndex(g=>g[0]==='小次卧 · 书桌')]=['小次卧 · 书桌',4375,3630,1400,350,750,'desk',3]
 
 state.storedSides=state.f.filter(f=>f[0].startsWith('主卧 · 床头柜'))
-state.f=state.f.filter(f=>!state.storedSides.includes(f)&&f[0]!=='北次卧 · 衣柜')
+state.f=state.f.filter(f=>!state.storedSides.includes(f)&&!['北次卧 · 衣柜','小次卧 · 书桌'].includes(f[0]))
 state.f.push(newWardrobe())
 const trialBed=state.f.find(f=>f[0]=='主卧 · 双人床')
 trialBed[2]=11000
@@ -1795,24 +1795,7 @@ function joinery(part,n,t,w,l,h){
   P(0,0,w,l,h-42,42,oak)
   for(let x of [0,w-26])P(x,0,26,l*.95,0,h-42,oak)
   if(!flat){
-   if(original){
-    for(let z of [h+650,h+990])P(0,0,w,l*.55,z,26,ash)
-   }else{
-    const z=1470,H=1000,d=320,mark=boxes.length
-    P(0,0,w,12,z,H,bronze)
-    for(const x of [0,w-18])P(x,12,18,d-12,z,H,oak)
-    for(const v of [0,334,667,H-18]){
-     P(18,12,w-36,d-36,z+v,18,ash)
-     if(v)P(18,d-50,w-36,12,z+v-6,6,light)
-    }
-    for(const x of [18,w/2+2]){
-     P(x,d-16,w/2-20,16,z,H,0x76604e,'screen')
-     boxes.at(-1).smoke=true
-     P(x,d-20,10,4,z,H,bronze)
-    }
-    P(0,30,w,24,z-8,8,light)
-    markParts(mark,'小次卧 · 烟玻吊柜',[w,d,H],'下沿 1470 · 距桌面 720 · 试摆')
-   }
+   for(let z of [h+650,h+990])P(0,0,w,l*.55,z,26,ash)
   }
  }else if(t==='cab'){
   let count=Math.ceil(w/520),toe=h*.04
