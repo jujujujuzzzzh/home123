@@ -161,7 +161,7 @@ header{justify-content:flex-start;gap:18px;padding:10px clamp(14px,2.6vw,40px);b
 <nav id=top class=tool hidden>
 <button id=leaveComparison onclick="toggleComparison()" hidden>退出对比</button>
 <select id=angle aria-label="视角" onchange="selectAngle(this.value)"><option id=insideAngle value="inside">房间近景</option><option value="0">北墙</option><option value="1">东墙</option><option value="2">南墙</option><option value="3">西墙</option></select>
-<button id=pantryDoor hidden onclick="pantryOpen=!pantryOpen;draw()">开杂物柜</button>
+<button id=pantryDoor hidden onclick="pantryAngle=(pantryAngle+45)%135;draw()">开杂物柜</button>
 <button id=runSweep onclick="playSweep()">模拟开门</button>
 <select id=applianceTray aria-label="电器柜抽拉托盘" onchange="setApplianceTray(this.value)" hidden><option value="">托盘收起</option><option value="air">拉出炸锅</option><option value="micro">拉出微波炉</option><option value="rice">拉出电饭煲</option></select>
 <button id=kdoor onclick="toggleKitchenDoor()">厨房门</button><button id=ice onclick="iceOpen=!iceOpen;draw()">冰箱门</button>
@@ -370,7 +370,7 @@ function inspectRoom(n){if(n===9)opening=90;
 function detailSvg(){
  if(overlay||thickness||!visibleF)return ''
  let out=''
- if(threeSided()&&pantryOpen)out+=pantryArcs()
+ if(threeSided()&&pantryAngle)out+=pantryArcs()
  const f=(comparing()||focusId===9&&!inNiche()||focusId===11&&inNiche())&&getUnit()
  if(f){
    const {x:ux,y:uy,d,r}=laundryHinge(f)
@@ -427,22 +427,34 @@ let opening=0,frameId=0,sweepTarget=90,utility=false
 const comparing=()=>focusId===10&&!original
 const inNiche=()=>!original&&utility
 // Keep the saved suite position and the original developer layout immutable.
-let diningScheme='A',pantryOpen=false
+let diningScheme='A',pantryAngle=0
 const diningIslandHeight=2400
-// West edge and south counter stay fixed. Keep the east edge behind the stacked slider.
+// East doors share the cabinet face. The entrance remains east of the stacked slider.
 const diningFootprint={
  west:4080,north:4620,width:1350,length:1400,buffetWidth:1100,
- board:18,coffee:500,entry:350,shelf:240,leaf:350,
+ board:18,coffee:500,entry:350,shelf:240,
  get entryDepth(){return this.entry+this.board},
  get buffetDepth(){return this.coffee+this.board},
  get run(){return this.length-this.buffetDepth},
  get standing(){return [this.width-this.entryDepth-2*this.board-this.shelf,this.run-2*this.board]},
- get hinges(){return [this.run-this.board-2*this.leaf,this.run-this.board]}
+ get leaf(){return this.run/2}
+}
+// One plan transform drives the SVG, the 3D mesh and clearance checks.
+function pantryPose(b,degrees){
+ const dir=b.pantryDoor===1?1:-1,x=b.x+b.w,y=dir>0?b.y:b.y+b.l
+ const angle=dir*degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+ const point=(u,v)=>[x+u*c+dir*v*s,y-u*s+dir*v*c]
+ return {angle,dir,center:point(-b.w/2,b.l/2),corners:[point(0,0),point(0,b.l),point(-b.w,b.l),point(-b.w,0)]}
 }
 function pantryArcs(){
- const {west,width,north,hinges,leaf}=diningFootprint
- const x=west+width,y=north+hinges[0]+leaf
- return '<path pointer-events="none" d="'+hinges.map((p,i)=>'M'+x+' '+y+' A'+leaf+' '+leaf+' 0 0 '+i+' '+(x+leaf)+' '+(north+p)).join(' ')+'" fill="none" stroke="#317668" stroke-width="10" stroke-dasharray="26 16"/>'
+ const paths=boxes.filter(b=>b.pantryDoor).map(b=>{
+  const p=b.pose,start=pantryPose(b,0).corners[1]
+  return 'M'+start.join(' ')+' A'+b.l+' '+b.l+' 0 0 '+(p.dir>0?0:1)+' '+p.corners[1].join(' ')
+ })
+ return '<path pointer-events="none" d="'+paths.join(' ')+'" fill="none" stroke="#317668" stroke-width="8" stroke-dasharray="24 18"/>'
+}
+function pantryPlan(b){
+ return '<polygon data-i="'+b.id+'" points="'+b.pose.corners.map(p=>p.join(',')).join(' ')+'" stroke="#655441" stroke-width="8" fill="#faf3e7"/>'
 }
 const diningBay={counter:900,clear:750,slab:20,plinth:100,radius:110}
 const threeSided=()=>!original&&diningScheme==='B'
@@ -1879,7 +1891,7 @@ function itemInfo(i,box){
  if(t==='cab'&&name.startsWith('北次卧')&&name.endsWith('衣柜'))note+=' · 双轨移门'
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
- if(t==='storeEnd')return [name,[w,d,h],'内部净宽 ' + (w-36) + ' mm · 从杂物柜内取用']
+ if(t==='storeEnd')return [name,[d,w,h],'净深 '+(w-36)+' mm · 从东侧过道取用','宽 × 深 × 高 · 试摆暂估']
  if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'站立区约 '+diningFootprint.standing.join(' × ')+' · 组合宽 '+diningFootprint.width+' mm':'开放格净深 '+(d-diningFootprint.board)+' · 净高 '+diningBay.clear+' · 台高 '+diningBay.counter+' mm','单面宽 × 深 × 高 · 试摆暂估']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
@@ -2026,7 +2038,7 @@ function towerDevices(k){
 // "store" faces east, so undo its furniture rotation for the internal floor plan.
 function walkIn(part,t,w,d,h){
  const milk=0xf5f2ed,edge=0x8d8072,oak=0xc4a481,base=0xd0c5b5
- const end=t==='storeEnd',open=pantryOpen&&!onElevation()
+ const end=t==='storeEnd',open=pantryAngle>0&&!onElevation()
  function panel(x,y,z,W,D,H,c=milk){
   if(end)part(x,y,W,D,z,H,c,'finish')
   else part(w-y-D,x,D,W,z,H,c,'finish')
@@ -2034,31 +2046,31 @@ function walkIn(part,t,w,d,h){
   b.style=c===oak?'oak':'plain'
   return b
  }
- const {board:side,shelf:depth,hinges,leaf}=diningFootprint,top=h-side
+ const {board:side,shelf:depth,leaf}=diningFootprint,top=h-side
+ function leafPanel(id,x,y,span,z){
+  const door=panel(x-side,y+1,z,side,span-2,top-z-4)
+  door.pantryDoor=id
+  door.pose=pantryPose(door,open?pantryAngle:0)
+  door.info=[id===3?'高格 · 东侧单开门':'杂物柜 · 东侧对开门',[door.l,side,door.h],id===3?'南端合页 · 从过道取物':'两扇向东开启 · 柜内无门槛']
+ }
  if(end){
-  // South return, accessed from inside the closet only. No false front door.
-  if(flat){
-   panel(0,0,0,w,d,h,0xece4d8)
-   panel(w-side,0,0,side,d,h,milk)
-   panel(0,d-side,0,w-side,side,h,milk)
-   return
+  // The south unit has its own east opening, separated from the walk-in.
+  const face=w-side
+  if(!flat)panel(0,0,0,w-45,d-45,100,base)
+  panel(0,0,100,face,side,top-100)
+  panel(0,d-side,100,3,side-.5,top-100,edge)
+  panel(3,d-side,100,face-3,side,top-100)
+  panel(0,side,100,side,d-2*side,top-100)
+  if(!flat){
+   for(const z of [100,1750,2070])panel(side,side,z,w-2*side,d-2*side,side,oak)
+   if(!open)panel(0,0,top,w,d,side)
   }
-  panel(0,0,0,w,d-45,100,base)
-  panel(0,0,100,w-side,d-side,side,oak)
-  panel(w-side,0,100,side,d,h-100)
-  panel(0,d-side,100,3,side-.5,h-100,edge)
-  panel(3,d-side,100,w-side-3,side,h-100)
-  panel(0,0,118,side,d-side,top-118)
-  for(const z of [1750,2070])panel(side,0,z,w-2*side,d-side,side,oak)
-  if(!open)panel(0,0,top,w-side,d-side,side)
+  leafPanel(3,w,0,d,102)
   return
  }
- // Enclosure with no threshold or base across the walk-in floor.
  panel(0,0,0,side,w,top)
  panel(side,0,0,d-2*side,side,top)
- panel(d-side,0,0,side,hinges[0],top)
- panel(side,w-side,0,diningFootprint.buffetWidth-diningFootprint.entryDepth-side,side,top)
- panel(d-side,w-side,0,side,side,top)
+ panel(side,w-side,0,d-2*side,side,top)
  const shelf=z=>panel(side,side,z,depth,w-2*side,side,oak)
  if(flat)shelf(0)
  else {
@@ -2068,13 +2080,9 @@ function walkIn(part,t,w,d,h){
   }
   if(!open)panel(0,0,top,d,w,side)
  }
- // In the open cutaway the lid is hidden to let the user inspect the shelves.
- for(const j of [0,1]){
-  const door=open?panel(d,hinges[j]-(j?0:side),4,leaf-2,side,top-8):panel(d-side,hinges[0]+1+leaf*j,4,side,leaf-2,top-8)
-  door.pantryDoor=true
-  door.info=['杂物柜 · 东侧双开门',[leaf,side,top-8],'单扇名义宽度 · 门洞 700 mm']
- }
- if(!open)panel(d-side+1,hinges[0]+leaf-1,4,side-2,2,top-8,edge)
+ leafPanel(1,d,0,leaf,4)
+ leafPanel(2,d,leaf,leaf,4)
+ if(!open)panel(d-side+1,leaf-1,4,side-2,2,top-8,edge)
 }
 
 // Cabinet-local coordinates: the door face is at v=d. part() rotates the complete module.
@@ -2829,9 +2837,9 @@ function ui(){
  $('angle').value=onElevation()?String(wallSide):'inside'
  const controls=!onElevation()&&visibleF
  $('pantryDoor').hidden=!(controls&&threeSided()&&!trial&&[0,4].includes(focusId))
- $('pantryDoor').textContent=pantryOpen?'关杂物柜':'开杂物柜'
- $('pantryDoor').setAttribute('aria-pressed',String(pantryOpen))
- $('pantryDoor').title='开门时剖去杂物柜顶板，方便看内部'
+ $('pantryDoor').textContent=pantryAngle===90?'关杂物柜':pantryAngle===45?'全开 90°':'开杂物柜'
+ $('pantryDoor').setAttribute('aria-pressed',String(pantryAngle>0))
+ $('pantryDoor').title='依次切换半开 45°、全开 90°、关门。开门时隐去柜顶。'
  $('runSweep').hidden=!(controls&&(trial||focusId===9&&!inNiche()||focusId===11&&inNiche())&&!original&&getUnit())
  $('applianceTray').hidden=original||focusId!==1||!visibleF||onElevation()&&(wallSide!==1||bareWall)
  $('applianceTray').value=trayChoice
@@ -2887,7 +2895,7 @@ function swPlan(b){
  const {x,y,w,l,radius:r}=b
  return '<path data-i="'+b.id+'" d="M'+x+' '+y+'h'+w+'v'+l+'h-'+(w-r)+'a'+r+' '+r+' 0 0 1 -'+r+' -'+r+'Z" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="#81796b" stroke-width="10"/>'
 }
-let rects=boxes.filter(b=>b.type!='sillBase'&&(!b.kitchenReturn||thickness)).map(b=>b.kitchenPier&&!thickness?pierPath(b):b.swCorner?swPlan(b):b.disk?'<circle cx="'+(b.x+b.w/2)+'" cy="'+(b.y+b.l/2)+'" r="'+b.l/2+'" fill="#'+b.c.toString(16).padStart(6,'0')+'"/>':'<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="'+(b.type=='floor'?'none':b.id==index?'#097d63':'#81796b')+'" stroke-width="'+(b.id==index?45:10)+'"/>').join('')
+let rects=boxes.filter(b=>b.type!='sillBase'&&(!b.kitchenReturn||thickness)).map(b=>b.kitchenPier&&!thickness?pierPath(b):b.pantryDoor?pantryPlan(b):b.swCorner?swPlan(b):b.disk?'<circle cx="'+(b.x+b.w/2)+'" cy="'+(b.y+b.l/2)+'" r="'+b.l/2+'" fill="#'+b.c.toString(16).padStart(6,'0')+'"/>':'<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="'+(b.type=='floor'?'none':b.id==index?'#097d63':'#81796b')+'" stroke-width="'+(b.id==index?45:10)+'"/>').join('')
 
 V.insertAdjacentHTML('beforeend','<svg viewBox="'+[cx-W/2/scale,cy-H/2/scale,W/scale,H/scale].join(' ')+'">'+rects+ductSVG()+'<g fill="none" pointer-events="none"><path stroke="#624b39" stroke-width="14" d="'+arcPath+'"/>'+(overlay?'':'<path stroke="#754e35" stroke-width="13" stroke-dasharray="35 18" d="'+kitchenArc()+'"/>')+'</g>'+detailSvg()+'</svg>')
 }else{
@@ -2945,7 +2953,12 @@ const style=meshStyle(b)
  const tint=displayTint(b,style)
  if(sheer||style==='reed')transparent=true
  let m=new T.Mesh(geometry,style==='tvGlass'?new T.MeshBasicMaterial({map:surface(style)}):new T.MeshStandardMaterial({color:tint,map:surface(style)||finish(b.c),transparent,depthWrite:!transparent,polygonOffset:!!b.face,polygonOffsetFactor:0,polygonOffsetUnits:-1,side:b.face||cloth||style==='reed'?T.DoubleSide:T.FrontSide,metalness:style==='bronze'?.34:0,roughness:style==='bronze'?.35:style==='gloss'?.17:tile?.56:.68,opacity:b.smoke?.48:sheer?.48:style==='reed'?.87:b.type=='glass'?.63:b.type=='screen'?.19:transparent?.32:1,emissive:b.c===0xffefc3||b.c===0xfff9df||b.c===0xfff1bd?0xffe9ac:!showcase&&b.id==index?0x123c29:0}))
-m.position.set(b.x+b.w/2,b.z+b.h/2,b.y+b.l/2);m.userData.i=b.id;m.userData.part=b;group.add(m)
+if(b.pantryDoor){
+ const [x,y]=b.pose.center
+ m.position.set(x,b.z+b.h/2,y)
+ m.rotation.y=b.pose.angle
+}else m.position.set(b.x+b.w/2,b.z+b.h/2,b.y+b.l/2)
+m.userData.i=b.id;m.userData.part=b;group.add(m)
 if(soft||b.radius||b.disk||['floor','screen','finish'].includes(b.type)||Math.min(b.w,b.l,b.h)<11||showcase&&b.id>=0)continue;let edge=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:b.id==index?0x08745d:0x675443,transparent:true,opacity:b.id==index?.7:.13}));edge.position.copy(m.position);group.add(edge)}
 addDrums();renderer.setSize(W,H);cam=sets[showcase]?new T.PerspectiveCamera(42,W/H,28,30000):new T.OrthographicCamera(-W/2/scale,W/2/scale,H/2/scale,-H/2/scale,10000,51000);render()
 }
