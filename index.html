@@ -2085,6 +2085,13 @@ function coveCorners(){
   m.userData.i=-1;group.add(m)
  }
 }
+// Shared coordinates keep board widths and end joints continuous across the L-shaped floor.
+function suiteUV(geo,x,y){
+ const {position:p,uv,normal}=geo.attributes
+ for(let i=0;i<p.count;i++)if(normal.getY(i)>.99){
+  uv.setXY(i,(x+p.getX(i)-6900)/3100,(southFace-y-p.getZ(i))/(southFace-8200))
+ }
+}
 function roomFloor(){
  if(onElevation()){
   const [x,y,X,Y]=sectionRect()
@@ -2099,6 +2106,7 @@ function roomFloor(){
  const slab=(u,v,w,l,wood=oak)=>{
   const m=new T.Mesh(new T.BoxGeometry(w,84,l),new T.MeshStandardMaterial({map:surface(wood?'floorwood':'tile'),color:wood?0x99826d:wet?floorTones.bath3D:floorTones.common3D,roughness:wood?1:.56}))
   if(!wood)tileUV(m.geometry,u+w/2,v+l/2)
+  else if(id===7)suiteUV(m.geometry,u+w/2,v+l/2)
   m.position.set(u+w/2,-42.1,v+l/2);m.userData.i=-1;group.add(m)
  }
  const kitchenSlabs=(place,end)=>{
@@ -2861,13 +2869,18 @@ floor(7900,4600,9200,5700,wet)
 floor(2525,5700,6900,7100,living)
 floor(6900,5700,9200,7100,wet)
 floor(2525,7100,9200,7300,living)
-floor(2525,7300,8200,8500,living)
-floor(8200,7300,10000,bathEnd,wet)
+// The 123 four-room panorama shows oak through the suite entry, up to the bathroom jamb.
+floor(2525,7300,8200,8200,living)
+floor(2525,8200,6900,8500,living)
+floor(2800,8500,6900,9150,living)
+floor(2800,9150,7000,southFace,living)
 floor(0,8500,2800,southFace,woodFloor)
-floor(2800,8500,8200,bathEnd,living)
-floor(2800,bathEnd,10000,masterNorth,living)
-floor(2800,masterNorth,7000,southFace,living)
+floor(6900,8200,8100,masterNorth,woodFloor)
+floor(6900,masterNorth,7000,9150,woodFloor)
 floor(7000,masterNorth,10000,southFace,woodFloor)
+floor(8100,8200,8200,bathEnd,wet)
+floor(8200,7300,10000,bathEnd,wet)
+floor(8100,bathEnd,10000,masterNorth,wet)
 function wall(x,y,w,l){box(x,y,w,l,wallMode?ceilingHeight:780,thickness?((Math.min(w,l)==100)?0xb5682f:0x235f70):(flat?0x736f66:0xe7e1d5),0,-1,'wall')}
 const cadWalls=[
 [2150,-100,2750,100],[3650,-100,4200,100],[2150,100,2350,4500],[4000,100,4200,1300],
@@ -3490,6 +3503,7 @@ const style=meshStyle(b)
  }
  const tile=style==='tile'
  if(tile)tileUV(geometry,b.x+b.w/2,b.y+b.l/2)
+ else if(style==='floorwood'&&b.x>=6900&&b.y>=8200)suiteUV(geometry,b.x+b.w/2,b.y+b.l/2)
  const tint=displayTint(b,style)
  if(sheer||style==='reed')transparent=true
  let m=new T.Mesh(geometry,style==='tvGlass'?new T.MeshBasicMaterial({map:surface(style)}):new T.MeshStandardMaterial({color:tint,vertexColors:!!b.upholstery||!!b.fabric?.master,map:b.upholstery?wovenCloth(b):surface(style)||finish(b.c),transparent,depthWrite:!transparent,polygonOffset:!!b.face,polygonOffsetFactor:0,polygonOffsetUnits:-1,side:b.face||cloth||style==='reed'?T.DoubleSide:T.FrontSide,metalness:style==='bronze'?.34:0,roughness:b.upholstery?.98:style==='bronze'?.35:style==='gloss'?.17:tile?.56:.68,opacity:b.smoke?.48:sheer?.48:style==='reed'?.87:b.type=='glass'?.63:b.type=='screen'?.19:transparent?.32:1,emissive:b.c===0xffefc3||b.c===0xfff9df||b.c===0xfff1bd?0xffe9ac:!showcase&&b.id==index?0x123c29:0}))
