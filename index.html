@@ -346,38 +346,43 @@ const defaults={east:400,depth:500,sill:450,sw:700,sl:420,right:170}
 function config(){return original?defaults:state.detail}
 const bays=[{x:0,width:2800,win:400,span:2000,id:6},{x:3000,width:3800,win:3400,span:3000,id:5},{x:7000,width:3000,win:7400,span:2200,id:7}]
 // Living room only. Keep structural sill, window frames and curtain tracks in place.
-const lounge={seat:492,top:1012,depth:650,pillowWidth:500,pillowDepth:420,pillowHeight:520,angle:19*Math.PI/180}
+// Looking south, the right-hand leaf is on the west side of the plan.
+// The section widths are estimated from the interior photo, not shop drawings.
+const livingWindow={cuts:[.25,.75],post:34}
+function fixedPane(){
+ const {win,span}=bays.find(t=>t.id===5)
+ const {cuts,post}=livingWindow
+ return [win+cuts[0]*span+post/2,win+cuts[1]*span-post/2]
+}
+const lounge={seat:492,top:1012,depth:650,inset:250,back:250,pillowWidth:500,pillowDepth:420,pillowHeight:520,angle:19*Math.PI/180}
 function livingSeat(){
  if(original||!visibleF)return null
- const sofa=F.find(f=>f[6]==='sofa'),tv=F.find(f=>f[0]==='客厅 · 电视柜')
- const r=bounds(sofa),s=bay(),h=lounge.seat
- const west=bounds(tv).right+20,east=r.right,front=s.end-lounge.depth
+ const r=bounds(F.find(f=>f[6]==='sofa')),s=bay(),h=lounge.seat
+ const [west,post]=fixedPane(),east=r.right,front=s.end-lounge.depth
  const {angle,pillowWidth:w,pillowDepth:d}=lounge
- // Keep the back flush with the 14 mm wall panel. Only the contact face angles towards the screen.
  const x=6800-14-d/2,y=12100-w/2
- return {west,east,front,h,r,s,pillow:{x,y,w,d,slope:Math.tan(angle)},backEnd:y-w/2}
+ return {west,east,post,front,h,r,s,pillow:{x,y,w,d,slope:Math.tan(angle)},backEnd:y-w/2}
 }
-function livingBay(seat,x){
- const {west,east,front,h,r,s}=seat
+function livingBay(seat){
+ const {west,east,post,front,h,s}=seat
+ const width=east-west
+ const info=['客厅 · 飘窗躺区',[width,lounge.depth,h],'','长 × 深 × 坐高 · 含转角，坐垫厚 '+(h-s.sill)+' mm']
  function add(X,Y,W,L,z,H,c,round,kind){
   box(X,Y,W,L,H,c,z,-1,'part')
   const b=boxes.at(-1)
-  b.owner=5;b.lounge=kind;b.round=round
-  if(kind==='edge')b.style='oak'
-  else if(kind!=='toe')b.upholstery=kind==='base'?'apron':'mat'
-  b.info=['客厅 · 飘窗躺区',[east-west,lounge.depth,h],'','宽 × 深 × 坐高 · 含前延 '+(s.y-front)+' mm']
+  Object.assign(b,{owner:5,lounge:kind,round,info})
+  if(kind!=='toe')b.upholstery=kind
   return b
  }
- // Short return beside TV cabinet, no change to the cabinet or to the original bay.
+ // Original stone runs below the entire bench. Only build out the padded run.
  if(!flat){
-  add(west+36,front+55,east-west-36,s.y-front-55,0,62,0x554336,5,'toe')
-  add(west+16,front+32,east-west-16,s.y-front-32,62,170,fabricTone.base,18,'base')
-  add(west+14,front+28,east-west-14,s.y-front-28,232,20,0x6b5141,7,'edge')
-  add(west,front,east-west,s.y-front,252,s.sill-252,fabricTone.seat,25,'base')
+  add(west+38,front+40,width-70,s.y-front-40,0,38,0x443429,4,'toe')
+  add(west,front,width,s.y-front,38,s.sill-38,fabricTone.seat,18,'apron')
  }
- const side=add(x,s.y,west-x,s.depth,s.sill,h-s.sill,fabricTone.seat,14,'side')
- side.info=['客厅 · 电视柜侧短垫',[west-x,s.depth,h],'','宽 × 深 × 坐高 · 避让电视柜']
- for(const [a,b] of [[west,r.x],[r.x,east]])add(a,front,b-a,lounge.depth,s.sill,h-s.sill,fabricTone.seat,16,'pad')
+ add(west,front,width,lounge.depth,s.sill,h-s.sill,fabricTone.seat,12,'pad')
+ // Low trim behind both curtain tracks, confined to the central fixed pane.
+ const lip=add(west,s.end-84,post-west,84,h,66,fabricTone.seat,12,'lip')
+ lip.info=['客厅 · 窗边软包',[post-west,84,66],'','长 × 深 × 高 · 固定窗段试摆']
 }
 function loungePillow(seat){
  const {x,y,w,d}=seat.pillow,h=lounge.pillowHeight
@@ -387,30 +392,35 @@ function loungePillow(seat){
 }
 function pillowPlan(b){
  const X=b.x+b.w,Y=b.y+b.l,a=b.x+b.l*b.pillow.slope
- return '<path d="M'+(a+48)+' '+b.y+' H'+(X-52)+' Q'+X+' '+b.y+' '+X+' '+(b.y+52)+' V'+(Y-52)+' Q'+X+' '+Y+' '+(X-52)+' '+Y+' H'+(b.x+64)+' Q'+b.x+' '+Y+' '+(b.x+20)+' '+(Y-58)+' L'+(a-16)+' '+(b.y+46)+' Q'+a+' '+b.y+' '+(a+48)+' '+b.y+' Z" fill="#92745e" stroke="#876444" stroke-width="9"/>'
+ return '<path d="M'+(a+48)+' '+b.y+' H'+(X-52)+' Q'+X+' '+b.y+' '+X+' '+(b.y+52)+' V'+(Y-52)+' Q'+X+' '+Y+' '+(X-52)+' '+Y+' H'+(b.x+64)+' Q'+b.x+' '+Y+' '+(b.x+20)+' '+(Y-58)+' L'+(a-16)+' '+(b.y+46)+' Q'+a+' '+b.y+' '+(a+48)+' '+b.y+' Z" fill="#594036" stroke="#876444" stroke-width="9"/>'
 }
-const fabricTone={seat:0xe4dbce,back:0xebe4db,arm:0xd5c9b9,base:0xcabbac,corner:0x92745e}
+const fabricTone={seat:0xf0e2c9,corner:0x614336}
 function seatPlan(b){
- if(b.upholstery==='wrap')return '<path d="M5990 9366 Q6530 9320 6630 9550 Q6690 9670 6690 10000 L6690 11510" fill="none" stroke="#c7b6a4" stroke-linecap="round" stroke-width="176"/>'
- const rx=({back:80,arm:78,seat:52,mat:16})[b.upholstery]||12
+ const rx=b.upholstery==='back'?45:b.round
  return '<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" rx="'+rx+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="#887d70" stroke-width="8"/>'
 }
-function wovenCloth(){
- if(surfaceMaps.has('lounge'))return surfaceMaps.get('lounge')
+function wovenCloth(b){
+ const pattern=b.padNumber||0,key='chenille'+pattern
+ if(surfaceMaps.has(key))return surfaceMaps.get(key)
  const cv=document.createElement('canvas'),g=cv.getContext('2d')
  cv.width=cv.height=256
  const cloth=g.createImageData(256,256)
  let seed=123
  for(let i=0;i<65536;i++){
   seed=seed*16807%2147483647
-  const value=221+64*(seed/2147483647-.5)+7*Math.cos((i%256+Math.floor(i/256))*Math.PI/2)
+  const x=i%256,y=i>>8,grain=seed/2147483647-.5
+  let value=224+48*grain+12*Math.cos(y*Math.PI/2+.55*Math.sin(x*Math.PI/16))+5*Math.cos(x*Math.PI/2)
+  if(pattern===1&&Math.cos(y*Math.PI/20+Math.sin(x*Math.PI/54))>.29)value=39+grain*30
+  if(pattern===2&&Math.abs(Math.sin(x*Math.PI/74)+Math.cos(y*Math.PI/75))<.34)value=36+grain*30
+  if(pattern===3)value=175+118*grain+58*Math.sin((x+y)*.23)*Math.cos(y*.25)
+  if(pattern===4)value-=((x>>4)^(y>>4))&1?64:0
   cloth.data.set([value,value,value,255],4*i)
  }
  g.putImageData(cloth,0,0)
  const tex=new T.CanvasTexture(cv)
  tex.wrapS=tex.wrapT=T.RepeatWrapping
  tex.anisotropy=4
- surfaceMaps.set('lounge',tex)
+ surfaceMaps.set(key,tex)
  return tex
 }
 // Parametric soft goods. Join rounded cross-sections around the sewn edge.
@@ -420,38 +430,6 @@ function textileMesh(points,indices,uv,colors){
  for(const [name,data,stride] of [['position',points,3],['uv',uv,2],['color',colors,3]])g.setAttribute(name,new T.Float32BufferAttribute(data,stride))
  g.setIndex(indices);g.computeVertexNormals()
  return g
-}
-// An upholstered rail follows the rounded end and rises gently into the back.
-function sweptBack(b){
- const path=new T.CatmullRomCurve3([
-  [113,109,551],[253,99,619],[460,111,711],[626,154,782],[761,293,814],
-  [806,512,824],[810,1030,803],[812,1780,755],[810,2110,694],[811,2261,627]
- ].map(([x,y,z])=>new T.Vector3(x,0,y)))
- const rise=[551,619,711,782,814,824,803,755,694,627]
- const height=new T.CatmullRomCurve3(rise.map((h,i)=>new T.Vector3(i*1000,h,0)))
- const points=[],idx=[],uv=[],colors=[],N=48,len=108,caps=10
- const signed=(a,r)=>Math.sign(a)*Math.pow(Math.abs(a),r)
- for(let j=-caps;j<=len+caps;j++){
-  const t=Math.max(0,Math.min(j/len,1)),p=path.getPoint(t),f=path.getTangent(t)
-  const end=(j-t*len)/caps*Math.PI/2
-  const h=Math.min(824,height.getPoint(t).y),r=85+12*(1-t)**2
-  for(let i=0;i<N;i++){
-   const u=i/N*2*Math.PI,a=signed(Math.cos(u),.83),z=signed(Math.sin(u),.54)
-   const k=Math.abs(end)>1.56?0:Math.cos(end)
-   const w=r*a*k,advance=r*Math.sin(end)
-   const lift=(h-92)*.5
-   const x=p.x+w*f.z+advance*f.x,y=p.z-w*f.x+advance*f.z
-   points.push(x-b.w/2,lift*(1+z*k**.46)-b.h/2,y-b.l/2)
-   uv.push((x+y)/340,(lift*(1+z)+w*.34)/300)
-   const ao=.96-.30*Math.max(-z,0)**2-.08*(i===12||i===36?1:0)
-   colors.push(ao,ao,ao)
-   if(j>-caps){
-    const m=(j+caps-1)*N+i,n=(j+caps-1)*N+(i+1)%N
-    idx.push(m,n,m+N,n,n+N,m+N)
-   }
-  }
- }
- return textileMesh(points,idx,uv,colors)
 }
 // Two fabric faces meet at a pinched edge. The loose fill crowns in the middle.
 function looseCushion(b){
@@ -470,13 +448,11 @@ function looseCushion(b){
    const tilt=(b.pillow?.65:.73)-(b.pillow?.39:.5)*t+.063*Math.sin(2*u+seed)*v*v+(seed===1?-.085:.05)*u
    const bulge=(.34*crown+.03*(1-edge))*width
    const raw=width*tilt+side*bulge+5*folds
-   // Against the curved shell below the shoulder, or against the wall at the window.
-   const gap=b.pillow?0:Math.max(0,192-270*Math.max(t-.21,0))
-   const d=Math.min(width,Math.max(gap,raw-(side<0&&b.pillow?36:0)*crown))
+   const d=Math.min(width,Math.max(0,raw-(side<0&&b.pillow?36:0)*crown))
    const lift=v*(b.h/2-32*u**4)-36*(1-t)**3+t**4*(Math.sin(7*u+seed)*11-12+42*u*(seed===1?-1:1))
    points.push(b.w/2-d,Math.min(b.h/2,Math.max(-b.h/2,lift)),z)
    const ao=.97-.12*edge-.45*(1-t)**5-.14*(1-crown)**3+.035*folds-.22*Math.exp(-(((Math.max(Math.abs(u),Math.abs(v))-.972)*70)**2))
-   colors.push(ao,ao,ao);uv.push(z/300,lift/300)
+   colors.push(ao,ao,ao);uv.push(z/b.l+.5,lift/b.h+.5)
    if(i&&j){
     const a=start+i*M+j
     if(side===1)idx.push(a-M-1,a-M,a,a-M-1,a,a-1)
@@ -486,72 +462,20 @@ function looseCushion(b){
  }
  return textileMesh(points,idx,uv,colors)
 }
+// Use a constant small edge radius even on the long seat, with fabric at world scale.
 function cushionMesh(b){
- const kind=b.upholstery
- if(kind==='wrap')return sweptBack(b)
- if(kind==='corner'||kind==='back')return looseCushion(b)
- const mat=kind==='mat',seat=kind==='seat',plump=seat
- const A=(b.w)/2,B=b.l/2,D=(b.h)/2
- const N=80,rows=plump?28:16
- const vertices=[],tints=[],uv=[],indices=[]
- const pow=(x,k)=>Math.abs(x)<1e-7?0:Math.sign(x)*Math.pow(Math.abs(x),k)
- const exponent=seat?7:15
- const seed=(b.padNumber||0)*2.1+b.y*.001
- const rings=[]
- for(let j=0;j<=rows;j++)rings.push(Math.PI*(j/rows-.5))
- // A soft welt running around the gusset.
- const seam=plump?.20:.035
- if(!mat)for(const y of [-.032,-.016,0,.016,.032])rings.push(seam+y)
- // Sample the crown separately to avoid a fan of long triangles across the cloth.
- for(const sign of [-1,1])for(let j=1;j<=(plump?14:4);j++){
-  const u=j/(plump?15:5)
-  rings.push(sign*(Math.PI/2-Math.PI/rows*(1-u)**10))
+ if(b.pillow||b.upholstery==='back')return looseCushion(b)
+ const geo=upholstered(b,b.round)
+ const {position:p,normal:n,uv}=geo.attributes,colors=[]
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+  const top=Math.abs(n.getY(i))>.71
+  uv.setXY(i,(Math.abs(n.getX(i))>.71?z:x)/380,(top?z:y)/380)
+  const ao=.99-.15*Math.pow(.5-y/b.h,4)
+  colors.push(ao,ao,ao)
  }
- rings.sort((u,v)=>u-v)
- for(let j=0;j<rings.length;j++){
-  const t=rings[j],ct=Math.max(0,Math.cos(t)),T0=Math.sin(t)
-  const k=Math.pow(ct,plump?.70:.46)
-  const edge=!mat?Math.max(0,1-Math.abs(t-seam)/.032):0
-  const load=pow(T0,plump?.48:.31)
-  for(let i=0;i<N;i++){
-   const phi=2*Math.PI*i/N
-   const C=Math.cos(phi),S=Math.sin(phi)
-   const R=(Math.abs(C)**exponent+Math.abs(S)**exponent)**(-1/exponent)
-   const a=R*C,v=R*S
-   const extent=seat?.20:.09
-   const radiusA=Math.min(A*extent,D*.42),radiusB=Math.min(B*extent,D*.42)
-   const sweep=j===0||j===rings.length-1?0:Math.pow(ct,plump?.035:.019)
-   const xa=a*Math.min(A,(A-radiusA)*sweep+radiusA*k+edge*1.8)
-   const zb=v*Math.min(B,(B-radiusB)*sweep+radiusB*k+edge*1.8)
-   const u=xa/A,z=zb/B
-   let p=load,shade=1-.12*(1-Math.abs(load))-.17*edge
-   {
-    let lift=D*p
-    if(seat){
-     const weight=Math.exp(-((u-.04)**2*6+z*z*2))
-     lift-=Math.max(0,p)*(5*weight+3*(1+Math.sin(14*z+4*u+seed))*Math.abs(z*u)**3)
-     if(p>.4&&u>.36)lift+=(D-lift)*Math.min(1,(p-.4)*1.87)*Math.min(1,(u-.36)*4)
-     shade*=1-.30*Math.abs(z)**12-.51/(1+Math.exp(-16*(u-.38)))-.06*weight
-     if(u<0&&p<0)shade*=.65+.35*(1+p)
-    }else if(mat){
-     shade*=1-.15*Math.abs(u)**12-.16*Math.abs(z)**10
-     if(b.x===5880)shade*=1-.58/(1+Math.exp(-15*(u-.29)))/(1+Math.exp(19*(z-.02)))
-    }
-    if(kind==='base'||kind==='apron')shade*=.90-.47*Math.abs(p)**3
-    const toe=seat?Math.min(1,Math.max(0,(b.y+b.l/2+zb-11500)/115)):0
-    const inset=seat?(1-toe)*(172+100*Math.max(0,1-(zb+B)/370)**2)*(u+1)*.5:0
-    vertices.push(xa-inset,lift,zb)
-   }
-   shade*=1-.12*Math.pow(Math.max(0,-load),4)
-   tints.push(shade,shade,shade)
-   uv.push((xa+D*load*.34)/275,(zb+D*load*.27)/275)
-   if(j){
-    const a=(j-1)*N+i,b=(j-1)*N+(i+1)%N
-    indices.push(a,a+N,b,b,a+N,b+N)
-   }
-  }
- }
- return textileMesh(vertices,indices,uv,tints)
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ return geo
 }
 function bay(){let {depth,sill}=config();return {y:12400-depth,end:12400,depth,sill}}
 const ceilingHeight=2800
@@ -889,6 +813,7 @@ function buildWindows(){
   }
   if(flat){
    piece(0,0,span,head,80,0x57bed4,'glass')
+   if(id===5)for(const cut of livingWindow.cuts)piece(span*cut-livingWindow.post/2,0,livingWindow.post,head,80,0x513b2a,'frame')
    for(const u of [-40,40])piece(0,0,span,head,12,0x176078,'frame',u)
    continue
   }
@@ -899,8 +824,9 @@ function buildWindows(){
   for(const u of [0,span-trim])piece(u,base,trim,head-base,96,frame,'frame')
   for(const z of [base,head-trim])piece(trim,z,span-2*trim,trim,96,frame,'frame')
   piece(trim,base+trim,span-2*trim,head-base-2*trim,16,0xabc7d3,'glass')
-  const cuts=id===5?[.25,.75]:side==='南'?[.70]:span>=1100?[.5]:[]
-  for(let u of cuts)piece(span*u-17,base+trim,34,head-base-2*trim,66,frame,'frame')
+  const cuts=id===5?livingWindow.cuts:side==='南'?[.70]:span>=1100?[.5]:[]
+  const post=id===5?livingWindow.post:34
+  for(let u of cuts)piece(span*u-post/2,base+trim,post,head-base-2*trim,66,frame,'frame')
   if(wallMode&&id===1)piece(trim,base+500,span-2*trim,32,76,frame,'frame')
  }
  // Headers are overhead, excluded from floor collision tests.
@@ -2170,7 +2096,7 @@ function itemInfo(i,box){
  if(t==='bed')note+=' · 床架外廓，不含高出床面的靠背'
  if(t==='cab'&&name.startsWith('北次卧')&&name.endsWith('衣柜'))note+=' · 双轨移门'
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
- if(t==='sofa'&&!original)return ['客厅 · L 形沙发主座',[w,d,h],'','宽 × 深 × 高 · 坐高 '+lounge.seat+' mm']
+ if(t==='sofa'&&!original)return ['客厅 · L 形沙发主座',[w,d,h],'','宽 × 深 × 高 · 雪尼尔 · 坐高 '+lounge.seat+' mm']
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
  if(t==='storeEnd')return [name,[d,w,h],'净深 '+(w-36)+' mm · 从东侧过道取用','宽 × 深 × 高 · 试摆暂估']
  if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'夹具处净空约 '+diningFootprint.standing.join(' × ')+' mm · 未挂工具':'开放格净深 '+(d-diningFootprint.board)+' · 净高 '+diningBay.clear+' · 台高 '+diningBay.counter+' mm','单面宽 × 深 × 高 · 试摆暂估']
@@ -2724,7 +2650,7 @@ for(const {x,width,win,span} of bays){
  pad(x,y,width,depth,24,0xf6eee1,h-60)
   if(x===3000&&seat){
    pad(x,y,width,depth,36,0xf6eee1,h-36)
-   livingBay(seat,x)
+   livingBay(seat)
    continue
   }
  const count=width>3500?4:3
@@ -2898,24 +2824,22 @@ if(t==='store'||t==='storeEnd'){
  }
 }else if(t=='sofa'){
  if(seat){
-  const back=seat.backEnd-seat.r.y
-  function soft(kind,a,b,u,v,z,H,col){
+  const railEnd=seat.backEnd-seat.r.y
+  function soft(kind,a,b,u,v,z,H,col,radius){
    part(a,b,u,v,z,H,col)
    const panel=boxes.at(-1)
    panel.upholstery=kind
-   panel.round=kind==='seat'?58:36
+   panel.round=radius
    return panel
   }
-  if(!flat){
-   part(255,160,w-340,l-260,0,62,0x473629)
-   soft('base',back,0,w-back,115,62,190,fabricTone.base)
-   soft('base',200,115,w-200,l-161,62,170,fabricTone.base)
-   soft('base',199,115,w-199,l-151,232,20,0x604939)
-  }
-  soft('seat',190,0,w-190,l,252,seat.h-252,fabricTone.seat).sofaSeat=true
-  soft('wrap',0,0,back,l,92,732,fabricTone.arm)
-  soft('back',470,10,880,354,seat.h,520,fabricTone.back).padNumber=1
-  soft('back',1354,10,942,350,seat.h,461,0xd4c6b6).padNumber=2
+  if(!flat)part(48,36,w-96,l-75,0,38,0x443429)
+  soft('seat',0,0,w,l,38,seat.h-38,fabricTone.seat,38).sofaSeat=true
+  // a runs along the east wall, b measures away from it. Leave the near end open.
+  soft('wrap',lounge.inset,0,railEnd-lounge.inset,lounge.back,seat.h,342,fabricTone.seat,31)
+  for(const [k,start,width,depth,height,color] of [
+    [1,480,440,218,472,0xf5e9d7],[2,922,448,232,492,0xbbae99],
+    [3,1372,435,211,482,0xe2d8c7],[4,1810,424,200,338,0xb07e56]
+  ])soft('back',start,lounge.back,width,depth,seat.h,height,color,42).padNumber=k
   loungePillow(seat)
  }else{
   body(linen,h*.42)
@@ -3295,7 +3219,7 @@ const style=meshStyle(b)
  if(tile)tileUV(geometry,b.x+b.w/2,b.y+b.l/2)
  const tint=displayTint(b,style)
  if(sheer||style==='reed')transparent=true
- let m=new T.Mesh(geometry,style==='tvGlass'?new T.MeshBasicMaterial({map:surface(style)}):new T.MeshStandardMaterial({color:tint,vertexColors:!!b.upholstery,map:b.upholstery?wovenCloth():surface(style)||finish(b.c),transparent,depthWrite:!transparent,polygonOffset:!!b.face,polygonOffsetFactor:0,polygonOffsetUnits:-1,side:b.face||cloth||style==='reed'?T.DoubleSide:T.FrontSide,metalness:style==='bronze'?.34:0,roughness:b.upholstery?.98:style==='bronze'?.35:style==='gloss'?.17:tile?.56:.68,opacity:b.smoke?.48:sheer?.48:style==='reed'?.87:b.type=='glass'?.63:b.type=='screen'?.19:transparent?.32:1,emissive:b.c===0xffefc3||b.c===0xfff9df||b.c===0xfff1bd?0xffe9ac:!showcase&&b.id==index?0x123c29:0}))
+ let m=new T.Mesh(geometry,style==='tvGlass'?new T.MeshBasicMaterial({map:surface(style)}):new T.MeshStandardMaterial({color:tint,vertexColors:!!b.upholstery,map:b.upholstery?wovenCloth(b):surface(style)||finish(b.c),transparent,depthWrite:!transparent,polygonOffset:!!b.face,polygonOffsetFactor:0,polygonOffsetUnits:-1,side:b.face||cloth||style==='reed'?T.DoubleSide:T.FrontSide,metalness:style==='bronze'?.34:0,roughness:b.upholstery?.98:style==='bronze'?.35:style==='gloss'?.17:tile?.56:.68,opacity:b.smoke?.48:sheer?.48:style==='reed'?.87:b.type=='glass'?.63:b.type=='screen'?.19:transparent?.32:1,emissive:b.c===0xffefc3||b.c===0xfff9df||b.c===0xfff1bd?0xffe9ac:!showcase&&b.id==index?0x123c29:0}))
 if(b.pantryDoor){
  const [x,y]=b.pose.center
  m.position.set(x,b.z+b.h/2,y)
