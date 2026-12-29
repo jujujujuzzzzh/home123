@@ -484,6 +484,46 @@ function masterBay(x,width,s){
  }
  if(!flat)put('top',cabinet,split,y,2*w,d,z+h-18,18,0xd6bea2,'oak').round=4
 }
+// Two bypass leaves. The west leaf runs on the front track and parks over the east leaf.
+let wardrobeOpen=false
+function slidingWardrobe(part,w,d,h){
+ const track=84,inner=d-track,plinth=78,cap=50,edge=18
+ const oak=0xc6aa8e,lining=0xb49b82,metal=0x675748,panel=0xeadfce
+ const leaf=(w+40)/2,travel=w-leaf,rail=track/2,thick=32
+ if(flat){
+  part(0,0,w,inner,0,h,0xd9c6b1)
+  part(w/2-edge/2,0,edge,inner,0,h,oak)
+  part(0,inner,w,track,0,plinth,0x968372)
+ }else{
+  part(0,0,w,10,0,h,lining)
+  for(const x of [0,w/2-edge/2,w-edge])part(x,10,edge,inner-10,0,h,oak)
+  for(const x of [edge,w/2+edge/2]){
+   const span=w/2-1.5*edge
+   part(x,10,span,inner-10,0,plinth,oak)
+   part(x,10,span,inner-10,h-cap,cap,oak)
+   for(const z of [460,2110])part(x,10,span,inner-18,z,edge,oak)
+   part(x,244,span,24,1970,26,metal)
+  }
+  part(0,inner,w,track,0,plinth-10,metal)
+  part(0,inner,w,track,h-cap+10,cap-10,oak)
+  for(const z of [plinth-10,h-cap])for(const v of [inner,inner+rail]){
+   part(0,v,w,rail, z,10,0x948572)
+   part(0,v+rail/2-4,w,8,z===h-cap?z-2:z+10,2,metal)
+  }
+ }
+ for(const front of [false,true]){
+  const x=front&&!wardrobeOpen?0:travel,v=inner+(front?rail:0)+(rail-thick)/2
+  const bottom=plinth+3,H=h-cap-bottom-3
+  part(x,v,leaf,thick,bottom,H,front?panel:0xdfd1bd)
+  boxes.at(-1).wardrobeLeaf=front?'front':'rear'
+  if(flat)continue
+  // Slim edge profiles and flush finger pulls remain inside the 600 mm envelope.
+  for(const u of [x,x+leaf-12])part(u,v+thick,12,2,bottom,H,0x907860)
+  const pull=x+(front?leaf-52:32)
+  part(pull,v+thick,20,2,820,570,metal)
+  part(pull+4,v+thick+2,12,1,827,556,0x40372e)
+ }
+}
 function masterHead(part,w,h){
  const top=masterFit.head,rail=0x49352b,base=h*.46
  const info=['主卧 · 双片软包床头',[w,54,Math.round(top-base)],'计入床架占地']
@@ -2326,6 +2366,7 @@ function itemInfo(i,box){
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
  if(t==='storeEnd')return [name,[d,w,h],'净深 '+(w-36)+' mm · 从东侧过道取用','宽 × 深 × 高 · 试摆暂估']
  if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'夹具处净空约 '+diningFootprint.standing.join(' × ')+' mm · 未挂工具':'开放格净深 '+(d-diningFootprint.board)+' · 净高 '+diningBay.clear+' · 台高 '+diningBay.counter+' mm','单面宽 × 深 × 高 · 试摆暂估']
+ if(t==='wardrobe')return ['主卧 · 双轨推拉门衣柜',[w,d,h],'双扇错层 · 含轨道 · '+(wardrobeOpen?'左门已推至右侧':'已关闭'),'宽 × 深 × 高 · 模型尺寸']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
 }
@@ -2998,15 +3039,7 @@ if(t==='store'||t==='storeEnd'){
  }
  part(0,0,w,l*.97,h*.495,h*.015,0x667779)
 }else if(t=='wardrobe'){
- const track=Math.min(84,l*.2),plinth=h*.028,cap=h*.018
- part(0,0,w,l-track,0,h,0xbea78d)
- part(0,l-track,w,track,0,plinth,0x56493c)
- part(0,l-track,w,track,h-cap,cap,0xc8b399)
- for(let j=0;j<2;j++){
-  const offset=j*w*.49,d=l-track+j*track*.5
-  part(offset,d,w*.51,track*.5,plinth,h-cap-plinth,j?0xdbcbb5:0xf1e7d8)
-  part(offset+(j?.019:.48)*w,d+track*.5,w*.009,track*.035,plinth,h-cap-plinth,0x54493e)
- }
+ slidingWardrobe(part,w,l,h)
 }else if(t=='fridge'){
  const p=Math.min(46,l*.1,w*.05),gloss=0xf3f2ed,black=0x282627
  part(0,0,w,l-p,0,h,0xd9d5cc)
@@ -3197,11 +3230,12 @@ const planGroups=[
   read:()=>original?'base':'edit',choose:changeLayout
  },
  {
-  id:'masterBed',name:'主卧床宽',tags:'床架 双人床 1200 1500 床头 居中',
+  id:'masterBed',name:'主卧床宽',tags:'床架 双人床 1200 1500 床头 居中 衣柜 推拉门 移门',
   icon:'M2 16V5m0 8h16v3m0-3V9H9v4M4 8h3v3H4z',
   options:[['1200','1.2米','bed1200'],['1500','1.5米','bed1500']],
   read:()=>original?null:String(trialBed[3]),
-  choose:key=>{setMasterBedWidth(Number(key));if(original)changeLayout('edit');else draw()}
+  choose:key=>{setMasterBedWidth(Number(key));if(original)changeLayout('edit');else draw()},
+  inspect:{id:'slideWardrobe',active:()=>wardrobeOpen,caption:()=>wardrobeOpen?'关衣柜':'开衣柜',toggle:()=>{wardrobeOpen=!wardrobeOpen;draw()}}
  },
  {
   id:'kitchenWall',name:'厨房东墙',tags:'电器柜 小次卧 凹柜 保留门框',
