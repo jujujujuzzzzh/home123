@@ -438,6 +438,93 @@ function rugPlan(b){
  }
  return '<image x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" href="'+maps.plan+'"/>'
 }
+// Photo 16, facing south. The structural sill is unchanged. East is high X.
+const masterFit={module:600,cabHeight:220,seatPad:100,backDepth:110,head:1050}
+// One finished datum for the window, low back, cabinet top and both curtain hems.
+const masterDatum=()=>bay().sill+masterFit.cabHeight
+function masterBay(x,width,s){
+ const {module:w,seatPad:t,backDepth:bd}=masterFit,d=s.depth,h=masterDatum()-s.sill
+ const {y,depth,sill:z}=s,split=x+width-2*w,span=split-x
+ function put(kind,info,X,Y,W,D,Z,H,color,style){
+  box(X,Y,W,D,H,color,Z,-1,'finish')
+  return Object.assign(boxes.at(-1),{owner:7,masterBay:kind,info,style})
+ }
+ const cushion=['主卧 · 西侧飘窗软榻',[span,depth,t],'榻面离地 '+(z+t)+' mm · 活动软垫','宽 × 深 × 垫厚 · 试摆尺寸']
+ const seat=put('seat',cushion,x,y,span,depth,z,t,0xe0cdb2)
+ seat.upholstery='bench';seat.round=18
+ const back=put('back',['主卧 · 软榻靠背',[span,bd,h-t],'顶面与窗框下沿齐平 · 离地 '+masterDatum()+' mm'],x,y+depth-bd,span,bd,z+t,h-t,0xd9c5aa)
+ back.upholstery='bench';back.round=12
+ // The cabinet runs to the sill. The fronts face the 300 mm bedside gap.
+ const cabinet=['主卧 · 东侧双抽柜',[2*w,d,h],'两格各 '+w+' mm · 朝室内抽拉','宽 × 深 × 高 · 试摆尺寸']
+ for(let j=0;j<2;j++){
+  const a=split+j*w
+  const info=['主卧 · 飘窗抽屉（'+(j?'东':'西')+'格）',[w,d,h],'柜体外廓 · 抽屉行程待复尺','单格宽 × 深 × 高 · 试摆尺寸']
+  if(flat){
+   put('drawer',info,a,y,w,d,z,h,0xdac6ac)
+   put('pull',info,a+w/2-96,y+12,192,18,z+h,1,0x654b36)
+   continue
+  }
+  put('case',info,a,y+18,w,d-18,z,h-18,0xb9a184,'oak')
+  put('front',info,a+2,y,w-4,18,z+3,h-24,0xe0d4c2,'oak').round=2
+  // Recessed bronze finger pull with a slim lip at the top of each face.
+  put('pull',info,a+w/2-96,y-2,192,2,z+h-68,46,0x53402e)
+  put('lip',info,a+w/2-91,y-3,182,1,z+h-61,9,0xb29872,'bronze')
+ }
+ if(!flat)put('top',cabinet,split,y,2*w,d,z+h-18,18,0xd6bea2,'oak').round=4
+}
+function masterHead(part,w,h){
+ const top=masterFit.head,rail=0x49352b,base=h*.46
+ const info=['主卧 · 双片软包床头',[w,54,Math.round(top-base)],'计入床架占地']
+ function piece(u,v,W,D,z,H,c,r,soft){
+  part(u,v,W,D,z,H,c)
+  const b=boxes.at(-1)
+  Object.assign(b,{round:r,masterHead:true,info})
+  if(soft)b.upholstery='headboard'
+ }
+ for(let k=0;k<2;k++){
+  const a=k*w/2,len=w/2
+  piece(a,0,len,20,base,top-base,rail,4)
+  piece(a+6,20,len-12,28,top-56,56,rail,7)
+  piece(a+18,20,len-36,27,top-87,31,0xe1d5c3,4)
+  piece(a+6,20,len-12,28,top-110,23,rail,4)
+  piece(a+14,20,len-28,34,base,top-116-base,0xcbbcae,16,true)
+ }
+}
+// Pale, narrow vertical panels with a darker perimeter and a flush, unlit headboard.
+function masterWall(add,start,end,top){
+ const span=end-start,frame=0x534033,b=mainSpace().r
+ const edge=14,count=Math.round(span/340),step=(span-2*edge)/count
+ add(9998,start,2,span,0,top,0x786752,'plain')
+ function front(y,len,z,h,c){return add(9990,y,8,len,z,h,c,'plain')}
+ front(start,edge,0,top,frame)
+ front(end-edge,edge,0,top,frame)
+ front(start+edge,span-2*edge,2640,18,frame)
+ front(start+edge,span-2*edge,2658,top-2658,0xe8dfd0)
+ for(let i=0;i<count;i++){
+  const y=start+edge+i*step
+  if(i)front(y-1.5,3,0,2640,0x958473)
+  const p=front(y+1.5,step-3,0,2640,0xe3dccc)
+  p.style='masterOak'
+ }
+ if(!visibleF||onElevation()&&bareWall)return
+ const W=b.end-b.y
+ add(b.right,b.y,9990-b.right,W,615,masterFit.head-615,frame,'plain')
+}
+function masterVeneer(){
+ const key='masterOak'
+ if(surfaceMaps.has(key))return surfaceMaps.get(key)
+ const cv=document.createElement('canvas')
+ cv.width=512;cv.height=1024
+ const ctx=cv.getContext('2d'),g=ctx.createLinearGradient(0,0,0,1024)
+ g.addColorStop(0,'#dddcd9');g.addColorStop(.18,'#fbfaf9');g.addColorStop(1,'#ece8e4')
+ ctx.fillStyle=g;ctx.fillRect(0,0,512,1024)
+ for(let x=0;x<512;x++){
+  ctx.fillStyle='rgba(100,65,32,'+(.024+.018*Math.sin(x*24.3))+')'
+  ctx.fillRect(x,0,1,1024)
+ }
+ const tex=new T.CanvasTexture(cv);tex.anisotropy=4
+ surfaceMaps.set(key,tex);return tex
+}
 function livingSeat(){
  if(original||!visibleF)return null
  const r=bounds(F.find(f=>f[6]==='sofa')),s=bay(),h=lounge.seat
@@ -483,7 +570,7 @@ function seatPlan(b){
  return '<rect data-i="'+b.id+'" x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.l+'" rx="'+rx+'" fill="#'+b.c.toString(16).padStart(6,'0')+'" stroke="#887d70" stroke-width="8"/>'
 }
 function wovenCloth(b){
- const pattern=b.padNumber||0,key='chenille'+pattern
+ const pattern=b.upholstery==='bench'?5:b.padNumber||0,key='chenille'+pattern
  if(surfaceMaps.has(key))return surfaceMaps.get(key)
  const cv=document.createElement('canvas'),g=cv.getContext('2d')
  cv.width=cv.height=256
@@ -497,6 +584,10 @@ function wovenCloth(b){
   if(pattern===2&&Math.abs(Math.sin(x*Math.PI/74)+Math.cos(y*Math.PI/75))<.34)value=36+grain*30
   if(pattern===3)value=175+118*grain+58*Math.sin((x+y)*.23)*Math.cos(y*.25)
   if(pattern===4)value-=((x>>4)^(y>>4))&1?64:0
+  if(pattern===5){
+   const d=Math.min(x,255-x)
+   value-=50*Math.exp(-d/1.6)+12*Math.exp(-d/11)
+  }
   cloth.data.set([value,value,value,255],4*i)
  }
  g.putImageData(cloth,0,0)
@@ -554,6 +645,7 @@ function cushionMesh(b){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   const top=Math.abs(n.getY(i))>.71
   uv.setXY(i,(Math.abs(n.getX(i))>.71?z:x)/380,(top?z:y)/380)
+  if(b.upholstery==='bench')uv.setX(i,(x+b.w/2)/300)
   const ao=.99-.15*Math.pow(.5-y/b.h,4)
   colors.push(ao,ao,ao)
  }
@@ -883,12 +975,12 @@ function selectKitchen(key){
 function openings(){
  return [[1,2850,-100,900,950,'北'],[2,5200,1300,1100,900,'北'],[3,6900,1300,1800,900,'北'],
  [8,9300,6000,800,1100,'东'],[9,9400,7200,600,1100,'北'],
- ...bays.map(t=>[t.id,t.win,12500,t.span,bay().sill,'南'])]
+ ...bays.map(t=>[t.id,t.win,12500,t.span,t.id===7?masterDatum():bay().sill,'南'])]
 }
 let facade=''
 function buildWindows(){
  for(const [id,x,y,span,sill,side] of openings()){
-  const east=side==='东',top=2350,trim=46,base=wallMode?sill:Math.min(sill,390),head=wallMode?top:780
+  const east=side==='东',top=2350,trim=46,base=wallMode||id===7?sill:Math.min(sill,390),head=wallMode?top:id===7?sill+380:780
   function piece(a,z,len,h,depth,col,type,off=0){
     const cross=off-depth/2
     if(east)box(x+cross,y+a,depth,len,h,col,z,-1,type)
@@ -896,7 +988,7 @@ function buildWindows(){
   }
   if(flat){
    piece(0,0,span,head,80,0x57bed4,'glass')
-   if(id===5)for(const cut of livingWindow.cuts)piece(span*cut-livingWindow.post/2,0,livingWindow.post,head,80,0x513b2a,'frame')
+   if(id===5||id===7)for(const cut of (id===5?livingWindow.cuts:[.30]))piece(span*cut-livingWindow.post/2,0,livingWindow.post,head,80,0x513b2a,'frame')
    for(const u of [-40,40])piece(0,0,span,head,12,0x176078,'frame',u)
    continue
   }
@@ -907,7 +999,7 @@ function buildWindows(){
   for(const u of [0,span-trim])piece(u,base,trim,head-base,96,frame,'frame')
   for(const z of [base,head-trim])piece(trim,z,span-2*trim,trim,96,frame,'frame')
   piece(trim,base+trim,span-2*trim,head-base-2*trim,16,0xabc7d3,'glass')
-  const cuts=id===5?livingWindow.cuts:side==='南'?[.70]:span>=1100?[.5]:[]
+  const cuts=id===5?livingWindow.cuts:id===7?[.30]:side==='南'?[.70]:span>=1100?[.5]:[]
   const post=id===5?livingWindow.post:34
   for(let u of cuts)piece(span*u-post/2,base+trim,post,head-base-2*trim,66,frame,'frame')
   if(wallMode&&id===1)piece(trim,base+500,span-2*trim,32,76,frame,'frame')
@@ -1449,7 +1541,8 @@ function finishes(){
  const sillStart=bay().y,sofaStart=9150+portalLip
  const top=ceilingHeight
  // The 10 mm facing is contained within the existing 50 mm head recess.
- panel(7,'主卧 · 通顶竖纹护墙板',10000,M,sillStart,-1,0,top,10,9,0xd8d2ca,'plaster')
+ label(7,'主卧 · 东墙浅木饰面',sillStart-M,10,top)
+ masterWall(add,M,sillStart,top)
  panel(5,'客厅 · 沙发背景护墙板',6800,sofaStart,sillStart,-1,65,top,14,5,0xe2dbcd,'plaster')
 
  // Keep skirtings off wardrobes, the desk, openings and window seats.
@@ -1477,12 +1570,12 @@ function finishes(){
    rim.roomOnly=true
    rim.edge=W===130?(u===x?'w':'e'):(v===y?'n':'s')
    const inset=W===130
-   let line=add(inset?u+(u===x?118:0):u,inset?v:v+(v===y?118:0),inset?12:W,inset?L:12,2668,12,lit)
+   let line=add(inset?u+(u===x?118:0):u,inset?v:v+(v===y?118:0),inset?12:W,inset?L:12,2668,12,id===7?0xeeeae4:lit)
    line.roomOnly=true;line.edge=rim.edge
    const edge=rim.edge,along=inset?L:W
    if(along>1100){
     for(let n of [.19,.52,.85]){
-     let spot=add(inset?u+29:u+W*n-36,inset?v+L*n-36:v+29,72,72,2672,8,0xfff9df)
+     let spot=add(inset?u+29:u+W*n-36,inset?v+L*n-36:v+29,72,72,2672,8,id===7?0xf5f3f1:0xfff9df)
      Object.assign(spot,{roomOnly:true,edge,disk:true})
     }
    }
@@ -1498,22 +1591,24 @@ function finishes(){
  // Recessed double tracks. North bedroom drapes stop above the bed at sill height.
  for(const [id,x,y,width,sill,side] of openings()){
   if(![2,3,5,6,7].includes(id))continue
-  const south=side==='南',track=south?12220:1570
+  const south=side==='南',track=id===7?bay().end-107:south?12220:1570
   let lo,hi
   if(south){const t=bays.find(b=>b.id===id);lo=t.x+40;hi=t.x+t.width-40}
   else {lo=id===2?a+40:6640;hi=id===2?6360:9160}
-  let bot=south?(id===5?livingSeat()?.h??sill:sill)+22:914
+  const bot=id===7?sill:south?(id===5?livingSeat()?.h??sill:sill)+22:914
   label(id,rooms[id][0]+' · 双轨窗帘盒',hi-lo,214,95)
   add(lo,track-107,hi-lo,214,2565,95,0xe8dfd0)
   for(let j of [0,1]){
-   const depth=j?86:62,yy=track+(south?-1:1)*(j?56:-50)
+   // Both folded hems are above the backrest, within the rear of the pelmet.
+   const depth=id===7?(j?56:36):(j?86:62)
+   const yy=id===7?bay().end-(j?77:23):track+(south?-1:1)*(j?56:-50)
    const open=curtainMode<(j?2:1)
    const draw=Math.min((hi-lo)*.23,(south?365:225)+(j?0:95))
    for(let side of [0,1]){
     let w=open?draw:(hi-lo)/2
-    label(id,rooms[id][0]+(j?' · 遮光帘':' · 纱帘'),Math.round(w),depth,2565-bot,'单侧投影 · '+(south?'下沿高于飘窗台':'下沿按窗台高度避让床位'))
+    label(id,rooms[id][0]+(j?' · 遮光帘':' · 纱帘'),Math.round(w),depth,2565-bot,'单侧投影 · '+(id===7?'下沿与软榻靠背齐平':south?'下沿高于飘窗台':'下沿按窗台高度避让床位'))
     let b=add(side?hi-w:lo,yy-depth/2,w,depth,bot,2565-bot,j?(id===5?0x7a7067:0x8a8076):0xfffaf2,'drape')
-    b.fabric={side,open,sheer:!j}
+    b.fabric={side,open,sheer:!j,master:id===7}
    }
   }
  }
@@ -1640,19 +1735,24 @@ function upholstered(b,r){
  return g
 }
 function drapeGeometry(b){
- const {open,side,sheer}=b.fabric
+ const {open,side,sheer,master}=b.fabric
  const folds=Math.max(5,Math.round(b.w/(open?54:108)))
- const cols=folds*10,rows=36
+ const cols=folds*10,rows=master?80:36
  const geo=new T.PlaneGeometry(b.w,b.h,cols,rows)
- const verts=geo.attributes.position
+ const verts=geo.attributes.position,tones=[]
  for(let row=0;row<=rows;row++){
   const t=row/rows,tie=open&&!sheer?Math.exp(-Math.pow((t-.63)/.205,2)):0
   for(let k=0;k<=cols;k++){
    const u=k/cols,idx=row*(cols+1)+k
    const f=2*Math.PI*folds*u+.29*Math.sin(t*6+u*5)+.55*t*u
-   verts.setXYZ(idx,-b.w/2+b.w*(u+(side?1-u:-u)*.35*tie),b.h*(.5-t)+3*t*Math.sin(f),b.l*.43*(Math.sin(f)+.1*Math.sin(f*2))*(1-.7*tie))
+   const belt=master&&open&&!sheer&&Math.abs(row-50)<=1
+   const wave=b.l*.43*(Math.sin(f)+.1*Math.sin(f*2))*(1-.7*tie)
+   const height=b.h*(.5-t)+(master?0:3*t*Math.sin(f))
+   verts.setXYZ(idx,-b.w/2+b.w*(u+(side?1-u:-u)*(master?.48:.35)*tie),height,belt?-b.l*.22:wave)
+   if(master){const light=belt?1.66:1;tones.push(light,light,light)}
   }
  }
+ if(master)geo.setAttribute('color',new T.Float32BufferAttribute(tones,3))
  geo.computeVertexNormals()
  return geo
 }
@@ -1736,6 +1836,7 @@ function tileUV(geo,x,y){
 }
 
 function surface(style){
+ if(style==='masterOak')return masterVeneer()
  if(style==='pegboard'){
   if(surfaceMaps.has(style))return surfaceMaps.get(style)
   // 32 mm centres, a single cached map for the perforated face.
@@ -2736,20 +2837,13 @@ for(const {x,width,win,span} of bays){
    livingBay(seat)
    continue
   }
- const count=width>3500?4:3
- const drawers=x===7000&&!flat&&visibleF
- const usable=drawers?width-620:width,offset=drawers?620:0
- for(let i=0;i<count;i++)pad(x+offset+usable*i/count+4,y+4,usable/count-8,depth-8,36,0xe6dbc7,h-36)
- if(drawers){
-  pad(x,y,620,depth,36,0xe7ded2,h-36)
-  const start=boxes.length
-  box(x,y,620,200,196,0xbda889,h,-1,'finish')
-  box(x+5,y-0.5,610,1,170,0xe4ded2,h+6,-1,'finish')
-  box(x+224,y-12,172,11.5,9,0x897052,h+132,-1,'finish')
-  box(x,y,620,200,20,0xe9e3d7,h+196,-1,'finish')
-  markParts(start,'主卧 · 窗台抽屉',[620,200,216],'台上试摆 · 窗扇、窗帘与拉出空间待复核')
-  for(let j=start;j<boxes.length;j++)boxes[j].owner=7
+ if(x===7000){
+  pad(x,y,width,depth,36,0xeee7dc,h-36)
+  if(visibleF)masterBay(x,width,sill)
+  continue
  }
+ const count=width>3500?4:3
+ for(let i=0;i<count;i++)pad(x+width*i/count+4,y+4,width/count-8,depth-8,36,0xe6dbc7,h-36)
 }
 buildWindows()
 makeDucts()
@@ -2901,6 +2995,7 @@ if(t==='store'||t==='storeEnd'){
  }
  part(10,58,w-20,l-68,h*.46,h*.54,ivory)
  if(flat)part(0,0,w,65,h,1,dark)
+ else if(n==='主卧 · 双人床')masterHead(part,w,h)
  else {
   part(0,0,w,54,h*.46,Math.max(780,h+290)-h*.46,0x908982)
   boxes.at(-1).round=17;boxes.at(-1).info=[n.split(' · ')[0]+' · 床头板',[w,54,Math.round(Math.max(780,h+290)-h*.46)],'计入床架占地']
@@ -3314,7 +3409,7 @@ const style=meshStyle(b)
  if(tile)tileUV(geometry,b.x+b.w/2,b.y+b.l/2)
  const tint=displayTint(b,style)
  if(sheer||style==='reed')transparent=true
- let m=new T.Mesh(geometry,style==='tvGlass'?new T.MeshBasicMaterial({map:surface(style)}):new T.MeshStandardMaterial({color:tint,vertexColors:!!b.upholstery,map:b.upholstery?wovenCloth(b):surface(style)||finish(b.c),transparent,depthWrite:!transparent,polygonOffset:!!b.face,polygonOffsetFactor:0,polygonOffsetUnits:-1,side:b.face||cloth||style==='reed'?T.DoubleSide:T.FrontSide,metalness:style==='bronze'?.34:0,roughness:b.upholstery?.98:style==='bronze'?.35:style==='gloss'?.17:tile?.56:.68,opacity:b.smoke?.48:sheer?.48:style==='reed'?.87:b.type=='glass'?.63:b.type=='screen'?.19:transparent?.32:1,emissive:b.c===0xffefc3||b.c===0xfff9df||b.c===0xfff1bd?0xffe9ac:!showcase&&b.id==index?0x123c29:0}))
+ let m=new T.Mesh(geometry,style==='tvGlass'?new T.MeshBasicMaterial({map:surface(style)}):new T.MeshStandardMaterial({color:tint,vertexColors:!!b.upholstery||!!b.fabric?.master,map:b.upholstery?wovenCloth(b):surface(style)||finish(b.c),transparent,depthWrite:!transparent,polygonOffset:!!b.face,polygonOffsetFactor:0,polygonOffsetUnits:-1,side:b.face||cloth||style==='reed'?T.DoubleSide:T.FrontSide,metalness:style==='bronze'?.34:0,roughness:b.upholstery?.98:style==='bronze'?.35:style==='gloss'?.17:tile?.56:.68,opacity:b.smoke?.48:sheer?.48:style==='reed'?.87:b.type=='glass'?.63:b.type=='screen'?.19:transparent?.32:1,emissive:b.c===0xffefc3||b.c===0xfff9df||b.c===0xfff1bd?0xffe9ac:!showcase&&b.id==index?0x123c29:0}))
 if(b.type==='rug'){
  const maps=pileMap(style),{position:p,uv}=geometry.attributes
  for(let i=0;i<p.count;i++)uv.setXY(i,.5+p.getX(i)/b.w,.5-p.getZ(i)/b.l)
