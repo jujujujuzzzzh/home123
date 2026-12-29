@@ -493,18 +493,29 @@ function masterHead(part,w,h){
 // Pale, narrow vertical panels with a darker perimeter and a flush, unlit headboard.
 function masterWall(add,start,end,top){
  const span=end-start,frame=0x534033,b=mainSpace().r
- const edge=14,count=Math.round(span/340),step=(span-2*edge)/count
+ // Photo 16: dark inlays line up with the two ends of the headboard.
+ // Split the facing so seams and metal never occupy the same surface.
+ const edge=4,rail=16,cap=2640,dark=0x422f22
  add(9998,start,2,span,0,top,0x786752,'plain')
  function front(y,len,z,h,c){return add(9990,y,8,len,z,h,c,'plain')}
  front(start,edge,0,top,frame)
  front(end-edge,edge,0,top,frame)
- front(start+edge,span-2*edge,2640,18,frame)
- front(start+edge,span-2*edge,2658,top-2658,0xe8dfd0)
- for(let i=0;i<count;i++){
-  const y=start+edge+i*step
-  if(i)front(y-1.5,3,0,2640,0x958473)
-  const p=front(y+1.5,step-3,0,2640,0xe3dccc)
-  p.style='masterOak'
+ front(start+edge,span-2*edge,cap,18,dark)
+ front(start+edge,span-2*edge,cap+18,top-cap-18,0xe8dfd0)
+ function field(lo,hi,n){
+  const gap=2,w=(hi-lo-gap*(n-1))/n
+  for(let i=0;i<n;i++){
+   const y=lo+i*(w+gap)
+   if(i)front(y-gap,gap,0,cap,0xa09280)
+   front(y,w,0,cap,0xe3dccc).style='masterOak'
+  }
+ }
+ field(start+edge,b.y-rail/2,2)
+ field(b.y+rail/2,b.end-rail/2,8)
+ field(b.end+rail/2,end-edge,1)
+ for(const center of [b.y,b.end]){
+  const strip=front(center-rail/2,rail,0,cap,dark)
+  strip.masterInlay=true
  }
  if(!visibleF||onElevation()&&bareWall)return
  const W=b.end-b.y
