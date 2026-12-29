@@ -370,7 +370,7 @@ function inspectRoom(n){if(n===9)opening=90;
 function detailSvg(){
  if(overlay||thickness||!visibleF)return ''
  let out=''
- if(threeSided()&&pantryOpen)out+='<path pointer-events="none" d="M5530 5252 A350 350 0 0 0 5880 4902 M5530 5252 A350 350 0 0 1 5880 5602" fill="none" stroke="#317668" stroke-width="10" stroke-dasharray="26 16"/>'
+ if(threeSided()&&pantryOpen)out+=pantryArcs()
  const f=(comparing()||focusId===9&&!inNiche()||focusId===11&&inNiche())&&getUnit()
  if(f){
    const {x:ux,y:uy,d,r}=laundryHinge(f)
@@ -430,7 +430,20 @@ const inNiche=()=>!original&&utility
 let diningScheme='A',pantryOpen=false
 const diningIslandHeight=2400
 // West edge and south counter stay fixed. Keep the east edge behind the stacked slider.
-const diningFootprint={west:4080,width:1450,entryDepth:450,buffetWidth:1200}
+const diningFootprint={
+ west:4080,north:4620,width:1450,length:1400,buffetWidth:1200,
+ board:18,coffee:500,entry:350,shelf:240,leaf:350,
+ get entryDepth(){return this.entry+this.board},
+ get buffetDepth(){return this.coffee+this.board},
+ get run(){return this.length-this.buffetDepth},
+ get standing(){return [this.width-this.entryDepth-2*this.board-this.shelf,this.run-2*this.board]},
+ get hinges(){return [this.run-this.board-2*this.leaf,this.run-this.board]}
+}
+function pantryArcs(){
+ const {west,width,north,hinges,leaf}=diningFootprint
+ const x=west+width,y=north+hinges[0]+leaf
+ return '<path pointer-events="none" d="'+hinges.map((p,i)=>'M'+x+' '+y+' A'+leaf+' '+leaf+' 0 0 '+i+' '+(x+leaf)+' '+(north+p)).join(' ')+'" fill="none" stroke="#317668" stroke-width="10" stroke-dasharray="26 16"/>'
+}
 const diningBay={counter:900,clear:750,slab:20,plinth:100,radius:110}
 const threeSided=()=>!original&&diningScheme==='B'
 function selectDining(key){
@@ -455,11 +468,12 @@ function arrangedFurniture(){
   result.push(['餐厅 · A 半高餐边柜',6574,6450,1600,420,1910,'hutch',1])
  }else{
   // Three non-overlapping volumes. Rear edge clears the sliding track and door trims.
-  const {west,width,entryDepth,buffetWidth}=diningFootprint,storageDepth=width-entryDepth
-  result.push(['餐厅 · B 玄关柜（朝西）',west+entryDepth/2,5120,1000,entryDepth,diningIslandHeight,'foyer',1],
-   ['餐厅 · B 步入式杂物柜（朝东）',west+entryDepth+storageDepth/2,5120,1000,storageDepth,diningIslandHeight,'store',3],
-   ['餐厅 · B 餐边柜（朝南）',west+buffetWidth/2,5820,buffetWidth,400,diningIslandHeight,'buffet',0],
-   ['餐厅 · B 杂物柜高格',west+(width+buffetWidth)/2,5820,width-buffetWidth,400,diningIslandHeight,'storeEnd',0])
+  const {west,north,width,entryDepth,buffetWidth,buffetDepth,run}=diningFootprint
+   const storageDepth=width-entryDepth,rearY=north+run/2,frontY=north+run+buffetDepth/2
+  result.push(['餐厅 · B 玄关柜（朝西）',west+entryDepth/2,rearY,run,entryDepth,diningIslandHeight,'foyer',1],
+   ['餐厅 · B 步入式杂物柜（朝东）',west+entryDepth+storageDepth/2,rearY,run,storageDepth,diningIslandHeight,'store',3],
+   ['餐厅 · B 餐边柜（朝南）',west+buffetWidth/2,frontY,buffetWidth,buffetDepth,diningIslandHeight,'buffet',0],
+   ['餐厅 · B 杂物柜高格',west+(width+buffetWidth)/2,frontY,width-buffetWidth,buffetDepth,diningIslandHeight,'storeEnd',0])
  }
  return result
 }
@@ -1883,7 +1897,7 @@ function itemInfo(i,box){
  if(t==='sink'&&flat)note+=' · 三维可单独看镜柜'
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
  if(t==='storeEnd')return [name,[w,d,h],'内部净宽 ' + (w-36) + ' mm · 从杂物柜内取用']
- if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'站立区约 964 × 724 · 组合宽 '+diningFootprint.width+' mm':'台高 '+diningBay.counter+' · 开放格净高 '+diningBay.clear+' mm','单面宽 × 深 × 高 · 试摆暂估']
+ if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'站立区约 '+diningFootprint.standing.join(' × ')+' · 组合宽 '+diningFootprint.width+' mm':'开放格净深 '+(d-diningFootprint.board)+' · 净高 '+diningBay.clear+' · 台高 '+diningBay.counter+' mm','单面宽 × 深 × 高 · 试摆暂估']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
 }
@@ -2037,7 +2051,7 @@ function walkIn(part,t,w,d,h){
   b.style=c===oak?'oak':'plain'
   return b
  }
- const side=18,top=h-side
+ const {board:side,shelf:depth,hinges,leaf}=diningFootprint,top=h-side
  if(end){
   // South return, accessed from inside the closet only. No false front door.
   if(flat){
@@ -2059,25 +2073,25 @@ function walkIn(part,t,w,d,h){
  // Enclosure with no threshold or base across the walk-in floor.
  panel(0,0,0,side,w,top)
  panel(side,0,0,d-2*side,side,top)
- panel(d-side,0,0,side,282,top)
+ panel(d-side,0,0,side,hinges[0],top)
  panel(side,w-side,0,diningFootprint.buffetWidth-diningFootprint.entryDepth-side,side,top)
  panel(d-side,w-side,0,side,side,top)
- const shelf=z=>panel(side,side,z,d-2*side,240,side,oak)
+ const shelf=z=>panel(side,side,z,depth,w-2*side,side,oak)
  if(flat)shelf(0)
  else {
   for(const z of [100,480,850,1220,1590,1960]){
    const board=shelf(z)
-   board.info=['杂物柜 · 北侧层板',[d-2*side,240,side],'离地 '+z+' mm']
+   board.info=['杂物柜 · 西侧层板',[w-2*side,depth,side],'离地 '+z+' mm']
   }
   if(!open)panel(0,0,top,d,w,side)
  }
  // In the open cutaway the lid is hidden to let the user inspect the shelves.
  for(const j of [0,1]){
-  const door=open?panel(d,j?982:264,4,348,18,top-8):panel(d-side,283+350*j,4,18,348,top-8)
+  const door=open?panel(d,hinges[j]-(j?0:side),4,leaf-2,side,top-8):panel(d-side,hinges[0]+1+leaf*j,4,side,leaf-2,top-8)
   door.pantryDoor=true
-  door.info=['杂物柜 · 东侧双开门',[350,18,top-8],'单扇名义宽度 · 门洞 700 mm']
+  door.info=['杂物柜 · 东侧双开门',[leaf,side,top-8],'单扇名义宽度 · 门洞 700 mm']
  }
- if(!open)panel(d-side+1,631,4,16,2,top-8,edge)
+ if(!open)panel(d-side+1,hinges[0]+leaf-1,4,side-2,2,top-8,edge)
 }
 
 // Cabinet-local coordinates: the door face is at v=d. part() rotates the complete module.
@@ -2099,7 +2113,7 @@ function diningIsland(part,t,w,d,h){
   for(const x of [w/4,3*w/4])piece(x-55,d-20,0,110,20,h,milk)
   return
  }
- const recess=45,span=south?w-18:w
+ const back=diningFootprint.board,recess=45,span=south?w-back:w
  if(south)piece(recess,0,0,w-2*recess,d-recess,plinth,toe,radius-recess)
  else piece(0,0,0,w,d-recess,plinth,toe)
  // Plain flush panels with a recessed joint at the centre. No cross rail on the east face.
@@ -2116,12 +2130,12 @@ function diningIsland(part,t,w,d,h){
  piece(0,0,counter-slab,span,d,slab,wood,south?radius:0)
  bank(upper,h-upper)
  if(west){
-  piece(0,0,counter,w,18,clear,milk)
-  piece(0,18,counter,18,d-18,clear,milk)
+  piece(0,0,counter,w,back,clear,milk)
+  piece(0,back,counter,back,d-back,clear,milk)
  }else{
   // Continue the west worktop round the open corner up to the storage back.
   const joint=diningFootprint.entryDepth
-  piece(joint,0,counter,span-joint,18,clear,milk)
+  piece(joint,0,counter,span-joint,back,clear,milk)
   // White end panel conceals the shelf and the worktop from the east.
   piece(span,0,plinth,17.6,4,h-plinth,reveal)
   piece(span,4,plinth,18,d-4,h-plinth,milk)
