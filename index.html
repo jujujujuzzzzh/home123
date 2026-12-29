@@ -355,12 +355,13 @@ function fixedPane(){
  return [win+cuts[0]*span+post/2,win+cuts[1]*span-post/2]
 }
 const lounge={seat:492,top:1012,depth:650,inset:250,back:250,pillowWidth:500,pillowDepth:420,pillowHeight:520,angle:19*Math.PI/180}
-// Anchor to the upholstery, clear of the recessed plinth and sill.
+// The rug runs under the main sofa. Its south edge stays at the bay seat.
+const rugTuck=200
 let rugChoice='mist'
 const rugs={mist:'灰白云雾',tuft:'米色高低绒'}
 function livingRug(seat){
  if(!seat)return 0
- const w=2000,l=2600,h=18,x=seat.r.x+30-w,y=seat.front-l
+ const w=2000,l=2600,h=18,x=seat.r.x+rugTuck-w,y=seat.front-l
  box(x,y,w,l,h,0xffffff,0,-1,'rug')
  Object.assign(boxes.at(-1),{round:8,owner:5,style:rugChoice,info:['客厅 · '+rugs[rugChoice]+'地毯',[w,l,h],'','宽 × 长 × 厚 · 试铺尺寸']})
  return h
@@ -370,6 +371,10 @@ const pileMaps=new Map()
 function pileMap(style){
  if(pileMaps.has(style))return pileMaps.get(style)
  const mist=style==='mist',w=640,h=832
+ const table=bounds(F.find(f=>f[0]==='客厅 · 茶几')),rug=boxes.find(b=>b.type==='rug')
+ const sx=w/rug.w,sy=h/rug.l
+ const sofa=bounds(F.find(f=>f[6]==='sofa'))
+ const contactX=(sofa.x-rug.x)*sx,contactY=(sofa.y-rug.y)*sy
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
  const ctx=cv.getContext('2d'),im=ctx.createImageData(w,h),a=im.data
  let seed=3897
@@ -402,7 +407,8 @@ function pileMap(style){
    tone=raised?.31+.28*tone-.28*Math.exp(-Math.abs(dist-3)):.26+.05*tone
   }
   const edge=Math.min(x,w-1-x,y,h-1-y)
-  const shade=1-.17*Math.exp(-edge/3)-.15*Math.exp(-(w-1-x)/11)-.11*Math.exp(-(h-1-y)/14)
+  const dx=Math.max(0,contactX-x),dy=Math.max(0,contactY-y)
+  const shade=1-.17*Math.exp(-edge/3)-.24*Math.exp(-Math.sqrt(dx*dx+dy*dy)/12)-.11*Math.exp(-(h-1-y)/14)
   const pile=grain*49+nap*42+noise(x,y,12)*14
   const light=((mist?127:142)+tone*65+pile)*shade
   a[4*k]=light+6;a[4*k+1]=light+(mist?3:0);a[4*k+2]=light-(mist?3:15);a[4*k+3]=255
@@ -410,8 +416,6 @@ function pileMap(style){
  }
  ctx.putImageData(im,0,0)
  // Soft contact beneath the table. Use the same footprint as the model.
- const table=bounds(F.find(f=>f[0]==='客厅 · 茶几')),rug=boxes.find(b=>b.type==='rug')
- const sx=w/rug.w,sy=h/rug.l
  ctx.save()
  ctx.filter='blur(30px)'
  ctx.fillStyle='rgba(52,36,30,.23)'
@@ -2911,7 +2915,12 @@ if(t==='store'||t==='storeEnd'){
    panel.round=radius
    return panel
   }
-  if(!flat)part(48,36,w-96,l-75,0,38,0x443429)
+  if(!flat){
+   // Show the front of the recessed base resting on the pile, keeping the seat level.
+   const contact=Math.max(0,rugTuck-39)
+   part(48,36,w-96,l-75-contact,0,38,0x443429)
+   if(contact)part(48,l-39-contact,w-96,contact,rugHeight,38-rugHeight,0x443429)
+  }
   soft('seat',0,0,w,l,38,seat.h-38,fabricTone.seat,38).sofaSeat=true
   // a runs along the east wall, b measures away from it. Leave the near end open.
   soft('wrap',lounge.inset,0,railEnd-lounge.inset,lounge.back,seat.h,342,fabricTone.seat,31)
