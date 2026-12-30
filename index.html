@@ -218,7 +218,9 @@ function axes(first,...lengths){
 const northGrid=axes(2350,1850,2300,2800),southGrid=axes(-100,3000,4000,3200)
 const depthGrid=axes(-100,1400,3200,2700,1850,3950)
 const southFace=depthGrid[5]-100,masterNorth=depthGrid[4]+50,bathEnd=depthGrid[4]-50
-const partitionX=northGrid[1]-50,kitchenNeck=northGrid[1]-100
+// The 1850 span ends at the 200 mm north wall axis. The original thinner
+// partition shares its kitchen face (DWG 2FE/31C), not its centre line.
+const kitchenNeck=northGrid[1]-100,partitionX=kitchenNeck
 const bathDoorTop=bathEnd-775,bathDoorBottom=bathDoorTop+750
 let base=[
 ['小次卧 · 单人床',5800,2400,1200,2000,530,'bed',0],
@@ -776,8 +778,8 @@ function cycleWalls(){
  draw()
 }
 let state={detail:{...defaults},d:300,f:structuredClone(base)},original=false,flat=false,wallMode=wholeWallMode,visibleF=true,showTags=false,index=-999,hist=[],boxes=[],F,D,focusId=0,zoom=1,yaw=.29,pitch=.97,panX=0,panY=0,renderer,scene,cam,group
-base[0]=['小次卧 · 单人床',5200,2200,1250,1900,530,'bed',3]
-base[base.findIndex(g=>g[0]==='小次卧 · 书桌')]=['小次卧 · 书桌',4425,3630,1400,350,750,'desk',3]
+base[0]=['小次卧 · 单人床',5150,2200,1250,1900,530,'bed',3]
+base[base.findIndex(g=>g[0]==='小次卧 · 书桌')]=['小次卧 · 书桌',4375,3630,1400,350,750,'desk',3]
 
 state.storedSides=state.f.filter(f=>f[0].startsWith('主卧 · 床头柜'))
 state.f=state.f.filter(f=>!state.storedSides.includes(f)&&!['北次卧 · 衣柜','小次卧 · 书桌'].includes(f[0]))
@@ -1110,12 +1112,12 @@ const studios={
 
 const sets={
  // centre x/y, view width, yaw, pitch, room, clipped world bounds
- '厨房内景':[3670,2680,3100,-.097,.18,1,[2450,0,4450,4400]],
+ '厨房内景':[3670,2680,3100,-.097,.18,1,[2450,0,partitionX+state.d,4400]],
  '主卫内景':[bathEnd,8150,3920,-.97,.24,9,[8200,7300,10000,bathEnd]],
  '主卧内景':[8500,11050,5250,-1.50,.36,7,[7000,masterNorth,10000,southFace]],
  '南次卧内景':[1400,10800,5530,2.52,.36,6,[0,8500,2800,southFace]],
  '北次卧内景':[7900,2900,4650,-.58,.38,3,[6600,1400,9200,4400]],
- '小次卧内景':[5430,2900,4350,.055,.46,2,[4550,1400,6400,4400]],
+ '小次卧内景':[5430,2900,4350,.055,.46,2,[partitionX+state.d+shared(),1400,6400,4400]],
  '客厅内景':[4900,11050,6350,3.11,.205,5,[3000,8500,6800,southFace]],
  '客卫内景':[8490,5650,3930,-.96,.235,8,[6900,4600,9200,7100]],
  '门厅':[3180,6350,5040,1.21,.24,4,[2525,4600,4450,8300]],
@@ -1761,8 +1763,11 @@ function architecturalSurfaces(){
 
  // Kitchen, including the offset at the north end of the moved partition.
  const east=partitionX+D
- skin(1,'x',kitchenNeck,0,kitchenReturnY,0,2800,k)
- face(1,'x',east,kitchenReturnY,counterLimit(),-1,k);face(1,'y',kitchenReturnY,kitchenNeck,east,1,k)
+ face(1,'x',kitchenNeck,0,D?kitchenReturnY:doorY,-1,k)
+ if(D){
+  face(1,'x',east,kitchenReturnY,counterLimit(),-1,k)
+  face(1,'y',kitchenReturnY,kitchenNeck,east,1,k)
+ }
  if(stepped()){
   face(1,'y',returnY,oldKitchenX,east,-1,k)
   face(1,'x',oldKitchenX,returnY,doorY,-1,k)
@@ -2855,7 +2860,7 @@ let k=partitionX+D,east=config().east
 // Tile adjoining rooms edge to edge at z=0. All intervals use the adjusted inner faces.
 const living=floorTones.common,woodFloor=0x99826d,wet=floorTones.bath
 function floor(x,y,X,Y,c){box(x,y,X-x,Y-y,80,c,-80,-1,'floor')}
-floor(2450,0,4100,1400,living)
+floor(2450,0,kitchenNeck,kitchenReturnY,living)
 floor(2450,1400,k,counterLimit(),living)
 floor(k+shared(),1400,6400,4400,woodFloor)
 if(stepped()){
@@ -3199,7 +3204,7 @@ function dimensionRows(){
  return [
   ['南次卧宽',2800,south[2]],['客厅宽',3800,living[2]],['主卧宽',3000,main[2]],['南侧总宽',10000,main[1]-south[0]],
   ['主卧进深',3800,depth[2]],['主卫进深',1700,bath[2]],['客卫进深',2500,guest[2]],['北次卧进深',3000,north[2]],
-  ['北次卧宽',2600,ne[2]],['小次卧宽',2150-D,span(5500,1974)[2]],['厨房宽 · 灶台段',1700+D,k[2]],['厨房进深',4400,nw[2]],
+  ['北次卧宽',2600,ne[2]],['小次卧宽',2200-D,span(5500,1974)[2]],['厨房宽 · 灶台段',1650+D,k[2]],['厨房进深',4400,nw[2]],
   ['餐厅西侧进深',3700,span(2880,6200,true)[2]],['南次卧进深',4400,west[2]],
   ['南北总进深',12900,west[1]-nw[0]],['北侧总宽',6750,ne[1]-k[0]],['东侧总进深',11500,depth[1]-north[0]]
  ]
