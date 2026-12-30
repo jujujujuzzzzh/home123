@@ -1042,7 +1042,9 @@ const kitchenReturnY=1400
 // Developer's four-room plan: approx. 100 mm partition, 200 mm at the door pier.
 function shared(){return 100}
 let kitchenScheme='full'
-const returnY=3600,doorY=4400,oldKitchenX=partitionX,returnFaceY=4500,sliderWest=4575,sliderEast=6400
+// Dimension along the bedroom face from the inside of the north wall to the recess.
+const bedroomRun=2130
+const returnY=kitchenReturnY+bedroomRun-shared(),doorY=4400,oldKitchenX=partitionX,returnFaceY=4500,sliderWest=4575,sliderEast=6400
 const stepped=()=>!original&&kitchenScheme==='part'
 const counterLimit=()=>stepped()?returnY:doorY
 const kitchenDoorX=()=>oldKitchenX+(stepped()||original?0:state.d)
