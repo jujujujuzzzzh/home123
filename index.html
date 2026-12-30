@@ -456,23 +456,27 @@ function rugPlan(b){
 const masterFit={module:600,cabHeight:220,seatPad:100,backDepth:110,head:1050}
 // One finished datum for the window, low back, cabinet top and both curtain hems.
 const masterDatum=()=>bay().sill+masterFit.cabHeight
-function masterBay(x,width,s){
- const {module:w,seatPad:t,backDepth:bd}=masterFit,d=s.depth,h=masterDatum()-s.sill
- const {y,depth,sill:z}=s,split=x+width-2*w,span=split-x
+// Facing south, the VR study (south bedroom) has the drawers on the right, by the bed head.
+const hasBench=id=>id===6||id===7
+function bedroomBay(id,x,width,s){
+ const {seatPad:t,backDepth:bd}=masterFit,d=s.depth,h=masterDatum()-s.sill
+ const westDrawers=id===6,w=westDrawers?550:masterFit.module
+ const {y,depth,sill:z}=s,span=width-2*w,seatX=westDrawers?x+2*w:x,drawerX=westDrawers?x:x+span
+ const prefix=rooms[id][0]+' · ',benchSide=westDrawers?'东':'西',cabSide=westDrawers?'西':'东'
  function put(kind,info,X,Y,W,D,Z,H,color,style){
   box(X,Y,W,D,H,color,Z,-1,'finish')
-  return Object.assign(boxes.at(-1),{owner:7,masterBay:kind,info,style})
+  return Object.assign(boxes.at(-1),{owner:id,bedroomBay:kind,info,style})
  }
- const cushion=['主卧 · 西侧飘窗软榻',[span,depth,t],'榻面离地 '+(z+t)+' mm · 活动软垫','宽 × 深 × 垫厚 · 试摆尺寸']
- const seat=put('seat',cushion,x,y,span,depth,z,t,0xe0cdb2)
+ const cushion=[prefix+benchSide+'侧飘窗软榻',[span,depth,t],'榻面离地 '+(z+t)+' mm · 活动软垫','宽 × 深 × 垫厚 · 试摆尺寸']
+ const seat=put('seat',cushion,seatX,y,span,depth,z,t,westDrawers?0xede0cc:0xe0cdb2)
  seat.upholstery='bench';seat.round=18
- const back=put('back',['主卧 · 软榻靠背',[span,bd,h-t],'顶面与窗框下沿齐平 · 离地 '+masterDatum()+' mm'],x,y+depth-bd,span,bd,z+t,h-t,0xd9c5aa)
+ const back=put('back',[prefix+'软榻靠背',[span,bd,h-t],'顶面与窗框下沿齐平 · 离地 '+masterDatum()+' mm'],seatX,y+depth-bd,span,bd,z+t,h-t,westDrawers?0xe6d7c1:0xd9c5aa)
  back.upholstery='bench';back.round=12
  // The cabinet runs to the sill. The fronts face the gap beside the bed.
- const cabinet=['主卧 · 东侧双抽柜',[2*w,d,h],'两格各 '+w+' mm · 朝室内抽拉','宽 × 深 × 高 · 试摆尺寸']
+ const cabinet=[prefix+cabSide+'侧双抽柜',[2*w,d,h],'两格各 '+w+' mm · 朝室内抽拉','宽 × 深 × 高 · 试摆尺寸']
  for(let j=0;j<2;j++){
-  const a=split+j*w
-  const info=['主卧 · 飘窗抽屉（'+(j?'东':'西')+'格）',[w,d,h],'柜体外廓 · 抽屉行程待复尺','单格宽 × 深 × 高 · 试摆尺寸']
+  const a=drawerX+j*w
+  const info=[prefix+'飘窗抽屉（'+(j?'东':'西')+'格）',[w,d,h],'柜体外廓 · 抽屉行程待复尺','单格宽 × 深 × 高 · 试摆尺寸']
   if(flat){
    put('drawer',info,a,y,w,d,z,h,0xdac6ac)
    put('pull',info,a+w/2-96,y+12,192,18,z+h,1,0x654b36)
@@ -484,7 +488,7 @@ function masterBay(x,width,s){
   put('pull',info,a+w/2-96,y-2,192,2,z+h-68,46,0x53402e)
   put('lip',info,a+w/2-91,y-3,182,1,z+h-61,9,0xb29872,'bronze')
  }
- if(!flat)put('top',cabinet,split,y,2*w,d,z+h-18,18,0xd6bea2,'oak').round=4
+ if(!flat)put('top',cabinet,drawerX,y,2*w,d,z+h-18,18,0xd6bea2,'oak').round=4
 }
 // Two bypass leaves. The west leaf runs on the front track and parks over the east leaf.
 let wardrobeOpen=false
@@ -721,7 +725,7 @@ function cushionMesh(b){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   const top=Math.abs(n.getY(i))>.71
   uv.setXY(i,(Math.abs(n.getX(i))>.71?z:x)/380,(top?z:y)/380)
-  if(b.upholstery==='bench')uv.setX(i,(x+b.w/2)/300)
+  if(b.upholstery==='bench')uv.setX(i,(x+b.w/2)/(b.owner===6?b.w/11:300))
   const ao=.99-.15*Math.pow(.5-y/b.h,4)
   colors.push(ao,ao,ao)
  }
@@ -1060,12 +1064,12 @@ function selectKitchen(key){
 function openings(){
  return [[1,2850,-100,900,950,'北'],[2,5200,1300,1100,900,'北'],[3,6900,1300,1800,900,'北'],
  [8,9300,6000,800,1100,'东'],[9,9400,7200,600,1100,'北'],
- ...bays.map(t=>[t.id,t.win,depthGrid[5],t.span,t.id===7?masterDatum():bay().sill,'南'])]
+ ...bays.map(t=>[t.id,t.win,depthGrid[5],t.span,hasBench(t.id)?masterDatum():bay().sill,'南'])]
 }
 let facade=''
 function buildWindows(){
  for(const [id,x,y,span,sill,side] of openings()){
-  const east=side==='东',top=2350,trim=46,base=wallMode||id===7?sill:Math.min(sill,390),head=wallMode?top:id===7?sill+380:780
+  const east=side==='东',top=2350,trim=46,base=wallMode||hasBench(id)?sill:Math.min(sill,390),head=wallMode?top:hasBench(id)?sill+380:780
   function piece(a,z,len,h,depth,col,type,off=0){
     const cross=off-depth/2
     if(east)box(x+cross,y+a,depth,len,h,col,z,-1,type)
@@ -1073,7 +1077,10 @@ function buildWindows(){
   }
   if(flat){
    piece(0,0,span,head,80,0x57bed4,'glass')
-   if(id===5||id===7)for(const cut of (id===5?livingWindow.cuts:[.30]))piece(span*cut-livingWindow.post/2,0,livingWindow.post,head,80,0x513b2a,'frame')
+   if(id===5||hasBench(id))for(const cut of (id===5?livingWindow.cuts:[id===6 ? .70 : .30])){
+    const post=id===6?34:livingWindow.post
+    piece(span*cut-post/2,0,post,head,80,0x513b2a,'frame')
+   }
    for(const u of [-40,40])piece(0,0,span,head,12,0x176078,'frame',u)
    continue
   }
@@ -1087,6 +1094,7 @@ function buildWindows(){
   const cuts=id===5?livingWindow.cuts:id===7?[.30]:side==='南'?[.70]:span>=1100?[.5]:[]
   const post=id===5?livingWindow.post:34
   for(let u of cuts)piece(span*u-post/2,base+trim,post,head-base-2*trim,66,frame,'frame')
+  if(wallMode&&id===6)piece(span*.70+post/2,base+230,span*.30-trim-post/2,32,66,frame,'frame')
   if(wallMode&&id===1)piece(trim,base+500,span-2*trim,32,76,frame,'frame')
  }
  // Headers are overhead, excluded from floor collision tests.
@@ -1677,24 +1685,24 @@ function finishes(){
  // Recessed double tracks. North bedroom drapes stop above the bed at sill height.
  for(const [id,x,y,width,sill,side] of openings()){
   if(![2,3,5,6,7].includes(id))continue
-  const south=side==='南',track=id===7?bay().end-107:south?bay().end-180:1570
+  const bench=hasBench(id),south=side==='南',track=bench?bay().end-107:south?bay().end-180:1570
   let lo,hi
   if(south){const t=bays.find(b=>b.id===id);lo=t.x+40;hi=t.x+t.width-40}
   else {lo=id===2?a+40:6640;hi=id===2?6360:9160}
-  const bot=id===7?sill:south?(id===5?livingSeat()?.h??sill:sill)+22:914
+  const bot=bench?sill:south?(id===5?livingSeat()?.h??sill:sill)+22:914
   label(id,rooms[id][0]+' · 双轨窗帘盒',hi-lo,214,95)
   add(lo,track-107,hi-lo,214,2565,95,0xe8dfd0)
   for(let j of [0,1]){
    // Both folded hems are above the backrest, within the rear of the pelmet.
-   const depth=id===7?(j?56:36):(j?86:62)
-   const yy=id===7?bay().end-(j?77:23):track+(south?-1:1)*(j?56:-50)
+   const depth=bench?(j?56:36):(j?86:62)
+   const yy=bench?bay().end-(j?77:23):track+(south?-1:1)*(j?56:-50)
    const open=curtainMode<(j?2:1)
    const draw=Math.min((hi-lo)*.23,(south?365:225)+(j?0:95))
    for(let side of [0,1]){
     let w=open?draw:(hi-lo)/2
-    label(id,rooms[id][0]+(j?' · 遮光帘':' · 纱帘'),Math.round(w),depth,2565-bot,'单侧投影 · '+(id===7?'下沿与软榻靠背齐平':south?'下沿高于飘窗台':'下沿按窗台高度避让床位'))
+    label(id,rooms[id][0]+(j?' · 遮光帘':' · 纱帘'),Math.round(w),depth,2565-bot,'单侧投影 · '+(bench?'下沿与软榻靠背齐平':south?'下沿高于飘窗台':'下沿按窗台高度避让床位'))
     let b=add(side?hi-w:lo,yy-depth/2,w,depth,bot,2565-bot,j?(id===5?0x7a7067:0x8a8076):0xfffaf2,'drape')
-    b.fabric={side,open,sheer:!j,master:id===7}
+    b.fabric={side,open,sheer:!j,master:bench}
    }
   }
  }
@@ -2931,18 +2939,21 @@ for(let [x,y,w,l,owner,side,reverse] of [[6950,5650,50,850,8,1,false],[6900,8300
 }
 const sill=bay(),seat=livingSeat(),rugHeight=livingRug(seat)
 function pad(x,y,w,l,h,c,z=0){box(x,y,w,l,h,c,z,-1,'bay')}
-for(const {x,width,win,span} of bays){
+for(const {id,x,width} of bays){
  const {depth,y,sill:h}=sill
- pad(x,y,width,depth,h-60,0xd3bda2)
+ if(id===6&&!flat){
+  pad(x,y,width,depth,35,0x654c39)
+  pad(x,y,width,depth,h-95,0xf0e9df,35)
+ }else pad(x,y,width,depth,h-60,0xd3bda2)
  pad(x,y,width,depth,24,0xf6eee1,h-60)
   if(x===3000&&seat){
    pad(x,y,width,depth,36,0xf6eee1,h-36)
    livingBay(seat)
    continue
   }
- if(x===7000){
+ if(hasBench(id)){
   pad(x,y,width,depth,36,0xeee7dc,h-36)
-  if(visibleF)masterBay(x,width,sill)
+  if(visibleF)bedroomBay(id,x,width,sill)
   continue
  }
  const count=width>3500?4:3
