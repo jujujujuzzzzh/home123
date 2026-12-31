@@ -530,6 +530,49 @@ function slidingWardrobe(part,w,d,h){
   part(pull+4,v+thick+2,12,1,827,556,0x40372e)
  }
 }
+// Local depth increases westward from the wall. Desk and chair share the same centreline.
+function bedroomOfficeParts(part,t,w,d,h){
+ const bronze=0x685345,oak=0xc6a787,frame=0x302f2b
+ function p(a,b,u,v,z,height,c,round=0,style){
+  part(a,b,u,v,z,height,c)
+  const obj=boxes.at(-1)
+  if(round)obj.round=round
+  if(style)obj.style=style
+  return obj
+ }
+ if(t==='officeSeat'){
+  if(!flat){
+   for(const x of [40,483])for(const y of [53,457]){
+    p(x,y,27,30,0,370,bronze,5)
+    p(x+3,y+3,21,24,370,20,bronze)
+   }
+   p(30,44,490,450,360,31,bronze,9)
+   for(const x of [45,481])p(x,453,24,52,390,216,bronze,6)
+  }
+  p(0,0,w,484,390,60,0xbaa58e,28).upholstery='office'
+  p(9,477,w-18,73,465,h-465,0xaa947e,32).upholstery='office'
+  return
+ }
+ if(!flat){
+  for(const x of [18,w-42]){
+   for(const y of [18,d-50])p(x,y,24,28,0,h-30,bronze,3)
+   p(x,46,24,d-96,h-70,40,bronze,3)
+  }
+  p(42,22,w-84,24,h-104,74,oak,2,'oak')
+ }
+ p(0,0,w,d,h-30,30,oak,7,'oak')
+ const first=boxes.length
+ p(w/2-105,24,210,155,h,9,bronze,4)
+ p(w/2-22,50,44,32,h+9,182,bronze,3)
+ p(w/2-250,82,500,28,h+88,295,frame,6)
+ if(!flat)p(w/2-242,110,484,2,h+100,275,0x243037,0,'tvGlass')
+ markParts(first,'主卧 · 显示器（含底座）',[500,155,383],'试摆 · 屏幕朝西，人面向东墙')
+ const j=boxes.length
+ p(w/2-191,274,318,110,h,13,0x554c43,5)
+ if(!flat)for(let i=0;i<5;i++)p(w/2-185,280+20*i,306,14,h+13,3,0xbab0a1,1)
+ p(w/2+158,282,57,99,h,28,0xe1d8c9,12)
+ markParts(j,'主卧 · 键鼠',[406,110,28],'桌面占位试摆')
+}
 function masterHead(part,w,h){
  const top=masterFit.head,rail=0x49352b,base=h*.46
  const info=['主卧 · 双片软包床头',[w,54,Math.round(top-base)],'计入床架占地']
@@ -858,6 +901,19 @@ function selectDining(key){
  else draw()
 }
 // All variants derive from the same table and chairs. No cumulative offsets.
+let masterWork=true,workChairOut=false
+const workShift=350
+function addBedroomOffice(list){
+ // Offset a fresh copy of the centred bed. Furniture never moves the wall accents.
+ const i=list.findIndex(f=>f[0]==='主卧 · 双人床')
+ const bed=list[i]=list[i].slice()
+ bed[2]+=workShift
+ const width=bed[3]===1200?700:550
+ const y=bounds(bed).y-25-width/2
+ // Front at 9470; leave 20 mm to the east wall cladding.
+ list.push(['主卧 · 电脑桌',9720,y,width,500,750,'officeDesk',1],
+  ['主卧 · 电脑椅',9470-275-(workChairOut?400:0),y,550,550,820,'officeSeat',1])
+}
 function arrangedFurniture(){
  const list=laundryLayout()
  if(original)return list
@@ -882,6 +938,7 @@ function arrangedFurniture(){
    ['餐厅 · B 餐边柜（朝南）',west+buffetWidth/2,frontY,buffetWidth,buffetDepth,diningIslandHeight,'buffet',0],
    ['餐厅 · B 杂物柜高格',west+(width+buffetWidth)/2,frontY,width-buffetWidth,buffetDepth,diningIslandHeight,'storeEnd',0])
  }
+ if(masterWork)addBedroomOffice(result)
  return result
 }
 function laundryLayout(){
@@ -2389,6 +2446,7 @@ function itemInfo(i,box){
  if(t==='hutch')return [name,[w,d,h],'台面高 900 · 上柜深 280 mm','宽 × 深 × 高 · 试摆暂估']
  if(t==='storeEnd')return [name,[d,w,h],'净深 '+(w-36)+' mm · 从东侧过道取用','宽 × 深 × 高 · 试摆暂估']
  if(['foyer','store','buffet'].includes(t))return [name,[w,d,h],t==='store'?'夹具处净空约 '+diningFootprint.standing.join(' × ')+' mm · 未挂工具':'开放格净深 '+(d-diningFootprint.board)+' · 净高 '+diningBay.clear+' · 台高 '+diningBay.counter+' mm','单面宽 × 深 × 高 · 试摆暂估']
+ if(t==='officeDesk'||t==='officeSeat')return [name,[w,d,h],t==='officeDesk'?'贴东墙 · 桌面离地 750 mm':workChairOut?'向西拉出 400 mm':'椅面高 450 mm','宽 × 深 × 高 · 试摆尺寸']
  if(t==='wardrobe')return ['主卧 · 双轨推拉门衣柜',[w,d,h],'双扇错层 · 含轨道 · '+(wardrobeOpen?'左门已推至右侧':'已关闭'),'宽 × 深 × 高 · 模型尺寸']
  if(t==='rack'||t==='laundry')return [name,[w,d,h],note,'宽 × 深 × 高 · 试摆暂估']
  return [name==='主卧 · 双人床'?'主卧 · 床架':name,[w,d,h],note]
@@ -3035,7 +3093,9 @@ function part(a,b,u,v,z,H,c,kind="part"){for(let j=0;j<r;j++) [a,b,u,v]=[l-b-v,a
 let {cream,wood,dark}=colors
 const body=(col,H=h)=>part(0,0,w,l,0,H,col)
 const ivory=0xf9f5e9,linen=0xb6aa98
-if(t==='store'||t==='storeEnd'){
+if(t==='officeDesk'||t==='officeSeat'){
+ bedroomOfficeParts(part,t,w,l,h)
+}else if(t==='store'||t==='storeEnd'){
  walkIn(part,t,w,l,h)
 }else if(['hutch','foyer','buffet'].includes(t)){
  diningCabinet(part,t,w,l,h)
@@ -3269,6 +3329,14 @@ const planGroups=[
   inspect:{id:'slideWardrobe',active:()=>wardrobeOpen,caption:()=>wardrobeOpen?'关衣柜':'开衣柜',toggle:()=>{wardrobeOpen=!wardrobeOpen;draw()}}
  },
  {
+  id:'bedPosition',name:'主卧布局',tags:'电脑桌 电脑椅 床 南移 350 办公',
+  icon:'M2 10h16M4 10v7m12-7v7M6 3h8v5H6zM10 8v2',
+  options:[['center','居中','masterCenter'],['office','南移350','masterOffice']],
+  read:()=>original?null:masterWork?'office':'center',
+  choose:key=>{masterWork=key==='office';workChairOut=false;if(original)changeLayout('edit');else draw()},
+  inspect:{id:'deskChair',active:()=>!original&&masterWork&&workChairOut,caption:()=>workChairOut&&!original&&masterWork?'推回椅子':'拉出椅子',toggle:()=>{workChairOut=(!masterWork||original)||!workChairOut;masterWork=true;if(original)changeLayout('edit');else draw()}}
+ },
+ {
   id:'kitchenWall',name:'厨房东墙',tags:'电器柜 小次卧 凹柜 保留门框',
   icon:'M3 3h8v9h5v5h-3v-3H8V6H3z',
   options:[['full','整墙东移','fullKitchen'],['part','局部东移','partialKitchen']],
@@ -3322,7 +3390,7 @@ function buildPlanRow(group){
  const name=planNode(row,'span','choiceName',group.name)
  name.id=group.id+'Label'
  if(group.icon)name.prepend(planIcon(group.icon))
- const long=group.options.length>2||group.options.some(opt=>opt[1].length>4)
+ const long=group.options.length>2||group.options.some(opt=>opt[1].replace(/[0-9]+/g,"数").length>4)
  const choices=planNode(row,long?'select':'div',long?'':'choiceSet')
  choices.id=group.id;choices.setAttribute('aria-labelledby',name.id)
  if(long){
